@@ -1,0 +1,203 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+public sealed class OfflineGameBootstrap : MonoBehaviour
+{
+    private static readonly Color[] Skins = {
+        new Color(0.10f,0.82f,0.42f), new Color(0.18f,0.58f,1f),
+        new Color(1f,0.48f,0.12f), new Color(0.82f,0.28f,0.88f),
+        new Color(1f,0.78f,0.12f), new Color(0.12f,0.82f,0.86f)
+    };
+    private static Sprite circleSprite;
+    private static OfflineGameBootstrap instance;
+    private Canvas canvas;
+    private Text status;
+    private int selectedSkin;
+    private WormController player;
+    private bool playing;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void CreateBootstrap()
+    {
+        if (instance != null) return;
+        var root = new GameObject("OfflineGame");
+        DontDestroyOnLoad(root);
+        instance = root.AddComponent<OfflineGameBootstrap>();
+    }
+
+    private void Awake()
+    {
+        if (instance != null && instance != this) { Destroy(gameObject); return; }
+        instance = this;
+        Application.targetFrameRate = 60;
+        Screen.orientation = ScreenOrientation.LandscapeLeft;
+        EnsureCamera();
+        EnsureEventSystem();
+        BuildMenu();
+    }
+
+    private void EnsureCamera()
+    {
+        Camera cam = Camera.main;
+        if (cam == null) {
+            var go = new GameObject("Main Camera");
+            go.tag = "MainCamera";
+            cam = go.AddComponent<Camera>();
+        }
+        cam.orthographic = true;
+        cam.orthographicSize = 8f;
+        cam.transform.position = new Vector3(0,0,-10);
+        cam.backgroundColor = new Color(0.055f,0.12f,0.17f);
+    }
+
+    private void EnsureEventSystem()
+    {
+        if (FindObjectOfType<EventSystem>() != null) return;
+        var go = new GameObject("EventSystem");
+        go.AddComponent<EventSystem>();
+        go.AddComponent<StandaloneInputModule>();
+    }
+
+    private Sprite Circle()
+    {
+        if (circleSprite != null) return circleSprite;
+        const int size = 64;
+        var tex = new Texture2D(size,size,TextureFormat.RGBA32,false);
+        tex.filterMode = FilterMode.Bilinear;
+        var pixels = new Color[size*size];
+        for (int y=0;y<size;y++) for (int x=0;x<size;x++) {
+            float d = Vector2.Distance(new Vector2(x,y),new Vector2(31.5f,31.5f));
+            pixels[y*size+x] = d < 29 ? Color.white : Color.clear;
+        }
+        tex.SetPixels(pixels); tex.Apply();
+        circleSprite = Sprite.Create(tex,new Rect(0,0,size,size),new Vector2(.5f,.5f),64);
+        return circleSprite;
+    }
+
+    private void ClearWorld()
+    {
+        foreach (var obj in GameObject.FindGameObjectsWithTag("WorldObject")) Destroy(obj);
+        playing = false;
+    }
+
+    private void BuildCanvas()
+    {
+        if (canvas != null) Destroy(canvas.gameObject);
+        var go = new GameObject("Game UI",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
+        canvas = go.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        var scaler = go.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1280,720);
+    }
+
+    private Text MakeText(string value, Vector2 pos, Vector2 size, int fontSize, Color color)
+    {
+        var go = new GameObject("Text",typeof(RectTransform),typeof(Text));
+        go.transform.SetParent(canvas.transform,false);
+        var rt=go.GetComponent<RectTransform>(); rt.anchorMin=rt.anchorMax=new Vector2(.5f,.5f); rt.anchoredPosition=pos; rt.sizeDelta=size;
+        var t=go.GetComponent<Text>(); t.text=value; t.font=Resources.GetBuiltinResource<Font>("Arial.ttf");
+        t.fontSize=fontSize; t.color=color; t.alignment=TextAnchor.MiddleCenter; t.resizeTextForBestFit=true;
+        return t;
+    }
+
+    private Button MakeButton(string label, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction action, Color tint)
+    {
+        var go=new GameObject(label+" Button",typeof(RectTransform),typeof(Image),typeof(Button));
+        go.transform.SetParent(canvas.transform,false);
+        var rt=go.GetComponent<RectTransform>(); rt.anchorMin=rt.anchorMax=new Vector2(.5f,.5f); rt.anchoredPosition=pos; rt.sizeDelta=size;
+        var image=go.GetComponent<Image>(); image.color=tint;
+        var button=go.GetComponent<Button>(); button.targetGraphic=image; button.onClick.AddListener(action);
+        var text=MakeText(label,pos,size,30,Color.white); text.transform.SetParent(go.transform,false);
+        var tr=text.GetComponent<RectTransform>(); tr.anchorMin=Vector2.zero; tr.anchorMax=Vector2.one; tr.offsetMin=tr.offsetMax=Vector2.zero;
+        return button;
+    }
+
+    private void BuildMenu()
+    {
+        ClearWorld(); BuildCanvas();
+        MakeText("WORM ARENA",new Vector2(0,190),new Vector2(700,100),64,Color.white);
+        MakeText("OFFLINE • SURVIVE • GROW",new Vector2(0,120),new Vector2(700,55),24,new Color(.65f,.86f,.92f));
+        MakeButton("PLAY",new Vector2(0,-25),new Vector2(300,90),BuildSkinSelect,new Color(.08f,.58f,.35f));
+        MakeText("Offline mode  |  Bots included",new Vector2(0,-125),new Vector2(600,45),22,Color.white);
+    }
+
+    private void BuildSkinSelect()
+    {
+        BuildCanvas();
+        MakeText("CHOOSE YOUR SKIN",new Vector2(0,220),new Vector2(700,80),48,Color.white);
+        for(int i=0;i<Skins.Length;i++) {
+            int index=i;
+            var b=MakeButton((i+1).ToString(),new Vector2(-300+i*120,65),new Vector2(90,90),()=>{selectedSkin=index; RefreshSkinButtons();},Skins[i]);
+            b.name="Skin "+(i+1);
+        }
+        MakeText("Selected skin",new Vector2(0,-30),new Vector2(300,40),22,Color.white);
+        MakeButton("PLAY",new Vector2(0,-145),new Vector2(300,90),StartOfflineGame,new Color(.08f,.58f,.35f));
+        MakeButton("BACK",new Vector2(-470,-285),new Vector2(180,60),BuildMenu,new Color(.25f,.32f,.4f));
+    }
+
+    private void RefreshSkinButtons() { }
+
+    private GameObject MakeDot(string name, Vector2 pos, float scale, Color color)
+    {
+        var go=new GameObject(name); go.tag="WorldObject"; go.transform.position=pos; go.transform.localScale=Vector3.one*scale;
+        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color; return go;
+    }
+
+    private Transform CreateSegmentPrefab(Color color)
+    {
+        var go=new GameObject("Body Segment Prefab");
+        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
+        go.transform.localScale=Vector3.one*.46f;
+        go.SetActive(false);
+        return go.transform;
+    }
+
+    private WormController SpawnWorm(string label, Vector2 pos, Color color, bool isPlayer)
+    {
+        var go=new GameObject(label); go.tag="WorldObject"; go.transform.position=pos;
+        MakeDotChild(go.transform,label+" Head",.62f,color);
+        var rb=go.AddComponent<Rigidbody2D>(); rb.gravityScale=0; rb.freezeRotation=true;
+        var collider=go.AddComponent<CircleCollider2D>(); collider.radius=.42f;
+        var worm=go.AddComponent<WormController>();
+        var prefab=CreateSegmentPrefab(color);
+        worm.Configure(prefab, isPlayer?9:6);
+        Destroy(prefab.gameObject);
+        if(!isPlayer) go.AddComponent<OfflineBotAI>();
+        else player=worm;
+        return worm;
+    }
+
+    private void MakeDotChild(Transform parent,string name,float scale,Color color)
+    {
+        var go=new GameObject(name); go.transform.SetParent(parent,false); go.transform.localScale=Vector3.one*scale;
+        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
+    }
+
+    private void StartOfflineGame()
+    {
+        ClearWorld(); BuildCanvas();
+        var cam=Camera.main; cam.orthographicSize=9f;
+        MakeDot("Arena Floor",Vector2.zero, new Vector2(40,40).magnitude, new Color(.08f,.23f,.25f)).transform.localScale=new Vector3(40,40,1);
+        // A light grid of decorative food-like dots makes the arena readable.
+        for(int i=0;i<150;i++) {
+            Vector2 p=Random.insideUnitCircle*17f;
+            MakeDot("Food",p,Random.Range(.10f,.17f),new Color(Random.Range(.65f,1f),Random.Range(.45f,1f),.18f));
+        }
+        SpawnWorm("Player",Vector2.zero,Skins[selectedSkin],true);
+        for(int i=0;i<5;i++) {
+            Vector2 p=Random.insideUnitCircle*11f;
+            SpawnWorm("Bot "+(i+1),p,Skins[(selectedSkin+i+1)%Skins.Length],false);
+        }
+        var controller=cam.GetComponent<OfflineTouchControls>();
+        if(controller==null) controller=cam.gameObject.AddComponent<OfflineTouchControls>();
+        controller.SetPlayer(player);
+        MakeText("OFFLINE MATCH  •  5 BOTS",new Vector2(0,315),new Vector2(600,45),22,Color.white);
+        MakeButton("MENU",new Vector2(-540,300),new Vector2(150,58),BuildMenu,new Color(.22f,.28f,.35f));
+    }
+
+    private void Update()
+    {
+        if(!playing) return;
+    }
+}
