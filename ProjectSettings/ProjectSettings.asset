@@ -1,0 +1,22 @@
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 26
+  productGUID: 00000000000000000000000000000000
+  AndroidProfiler: 0
+  companyName: OriginalStudio
+  productName: wormate.io
+  defaultScreenOrientation: 4
+  bundleVersion: 0.1.0
+  AndroidBundleVersionCode: 1
+  AndroidMinSdkVersion: 23
+  AndroidTargetSdkVersion: 32
+  AndroidTargetArchitectures: 1
+  scriptingBackend:
+    Android: 1
+  il2cppCompilerConfiguration: {}
+  applicationIdentifier:
+    Android: com.originalstudio.wormateio
+  useCustomMainManifest: 0
+  AndroidIsGame: 1
+  defaultIsNativeResolution: 1
+  resizableWindow: 1
