@@ -17,6 +17,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private int selectedSkin;
     private WormController player;
     private bool playing;
+    private readonly List<GameObject> worldObjects = new List<GameObject>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void CreateBootstrap()
@@ -78,7 +79,8 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
 
     private void ClearWorld()
     {
-        foreach (var obj in GameObject.FindGameObjectsWithTag("WorldObject")) Destroy(obj);
+        foreach (var obj in worldObjects) if (obj != null) Destroy(obj);
+        worldObjects.Clear();
         playing = false;
     }
 
@@ -140,13 +142,14 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
 
     private GameObject MakeDot(string name, Vector2 pos, float scale, Color color)
     {
-        var go=new GameObject(name); go.tag="WorldObject"; go.transform.position=pos; go.transform.localScale=Vector3.one*scale;
+        var go=new GameObject(name); worldObjects.Add(go); go.transform.position=pos; go.transform.localScale=Vector3.one*scale;
         var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color; return go;
     }
 
     private Transform CreateSegmentPrefab(Color color)
     {
-        var go=new GameObject("Body Segment Prefab");
+        var go=new GameObject("Body Segment Template");
+        go.hideFlags=HideFlags.HideInHierarchy;
         var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
         go.transform.localScale=Vector3.one*.46f;
         go.SetActive(false);
@@ -155,14 +158,13 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
 
     private WormController SpawnWorm(string label, Vector2 pos, Color color, bool isPlayer)
     {
-        var go=new GameObject(label); go.tag="WorldObject"; go.transform.position=pos;
+        var go=new GameObject(label); worldObjects.Add(go); go.transform.position=pos;
         MakeDotChild(go.transform,label+" Head",.62f,color);
         var rb=go.AddComponent<Rigidbody2D>(); rb.gravityScale=0; rb.freezeRotation=true;
         var collider=go.AddComponent<CircleCollider2D>(); collider.radius=.42f;
         var worm=go.AddComponent<WormController>();
         var prefab=CreateSegmentPrefab(color);
         worm.Configure(prefab, isPlayer?9:6);
-        Destroy(prefab.gameObject);
         if(!isPlayer) go.AddComponent<OfflineBotAI>();
         else player=worm;
         return worm;
@@ -176,7 +178,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
 
     private void StartOfflineGame()
     {
-        ClearWorld(); BuildCanvas();
+        ClearWorld(); playing=true; BuildCanvas();
         var cam=Camera.main; cam.orthographicSize=9f;
         MakeDot("Arena Floor",Vector2.zero, new Vector2(40,40).magnitude, new Color(.08f,.23f,.25f)).transform.localScale=new Vector3(40,40,1);
         // A light grid of decorative food-like dots makes the arena readable.
