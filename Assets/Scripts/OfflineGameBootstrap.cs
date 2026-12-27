@@ -184,8 +184,14 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         // A light grid of decorative food-like dots makes the arena readable.
         for(int i=0;i<150;i++) {
             Vector2 p=Random.insideUnitCircle*17f;
-            MakeDot("Food",p,Random.Range(.10f,.17f),new Color(Random.Range(.65f,1f),Random.Range(.45f,1f),.18f));
+            var food=MakeDot("Food",p,Random.Range(.12f,.18f),new Color(Random.Range(.65f,1f),Random.Range(.45f,1f),.18f));
+            var foodCollider=food.AddComponent<CircleCollider2D>(); foodCollider.radius=.65f;
+            food.AddComponent<FoodPellet>();
         }
+        var boundary=new GameObject("Arena Boundary");
+        var edge=boundary.AddComponent<EdgeCollider2D>();
+        edge.points=new Vector2[]{new Vector2(-19,-19),new Vector2(19,-19),new Vector2(19,19),new Vector2(-19,19),new Vector2(-19,-19)};
+        worldObjects.Add(boundary);
         SpawnWorm("Player",Vector2.zero,Skins[selectedSkin],true);
         for(int i=0;i<5;i++) {
             Vector2 p=Random.insideUnitCircle*11f;
