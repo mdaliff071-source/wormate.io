@@ -1,23 +1,36 @@
 # wormate.io — Unity Android project
 
-An original 2D arena snake game project built with Unity and C#. It uses genre-level mechanics (steering, food, growth, camera follow) and original visuals/code; it does not copy Wormate.io proprietary assets.
+An original 2D offline arena-worm game prototype made with Unity and C#. It uses broad genre mechanics with original runtime-generated visuals; it does not copy Wormate.io proprietary assets or code.
 
-## Project target
+## Target
 - Unity 2022.3 LTS
-- Android, ARMv7 (armeabi-v7a) compatibility target
-- Portrait/landscape layout will be finalized after the first device test
-- Android package display name: `wormate.io`
-- Expected APK filename: `wormate.io.apk`
+- Android ARMv7 (armeabi-v7a) target
+- Landscape gameplay
+- App display name: `wormate.io`
+- Intended APK filename: `wormate.io.apk`
 
-## Open in Unity
-Open this repository folder in Unity Hub using Unity 2022.3 LTS. Install the Android Build Support module (SDK/NDK + OpenJDK) in Unity Hub before building.
+## Current offline prototype
+- Startup menu with a Play button
+- Skin selection screen with six color skins and a second Play button
+- Offline arena with one player and five roaming bots
+- Touch steering and boost area
+- Food pickup and body growth
+- Camera follow and arena boundary
 
-## Current milestone
-This initial commit contains the Unity project settings baseline and the first gameplay scripts. A verified APK is not included yet; an APK can only be claimed after a Unity Android build has actually completed and been tested.
+## Open and test
+1. Open this repository folder in Unity Hub with Unity 2022.3 LTS.
+2. Install Android Build Support, Android SDK/NDK tools, and OpenJDK through Unity Hub.
+3. Open `Assets/Scenes/OfflineGame.unity` and enter Play Mode.
+4. Test the menu -> skin selection -> offline match flow before making an Android build.
 
-## Planned work
-1. Playable local snake, food pickup, growth and camera follow.
-2. Main menu, loading flow, skins and HUD.
-3. Arena bounds, bots and leaderboard.
-4. WebSocket multiplayer server integration.
-5. Android icon, adaptive icon and ARMv7 APK verification.
+The startup flow and arena are created by `OfflineGameBootstrap.cs` at runtime, so the scene can remain minimal.
+
+## Verification status
+The source files and build-scene configuration have been committed to GitHub. Unity Editor compilation, device testing, and the Android APK build have **not** yet been run in this environment. No verified APK is included yet. The APK should only be marked ready after a successful Unity build and a real device test.
+
+## Next work
+1. Compile and fix any Unity Editor errors.
+2. Improve bot behaviour, visuals, HUD, scoring, and collision testing.
+3. Add original app icons and polish the Android build.
+4. Verify the ARMv7 APK on a compatible Android device.
+5. Add online multiplayer only after the offline game is stable.
