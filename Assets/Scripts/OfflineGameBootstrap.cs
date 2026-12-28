@@ -240,7 +240,8 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         var follow=cam.GetComponent<FollowCamera2D>();
         if(follow==null) follow=cam.gameObject.AddComponent<FollowCamera2D>();
         follow.SetTarget(player.transform);
-        MakeText("OFFLINE MATCH  •  5 BOTS",new Vector2(0,315),new Vector2(600,45),22,Color.white);
+        MakeText("OFFLINE MATCH  •  5 BOTS",new Vector2(-260,315),new Vector2(600,45),22,Color.white);
+        status=MakeText("SCORE 0",new Vector2(470,315),new Vector2(300,45),22,Color.white);
         MakeText("DRAG TO STEER  •  TOP EDGE TO BOOST",new Vector2(0,-325),new Vector2(700,38),18,new Color(.8f,.9f,.92f));
         MakeButton("MENU",new Vector2(-540,300),new Vector2(150,58),BuildMenu,new Color(.22f,.28f,.35f));
     }
@@ -248,5 +249,6 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private void Update()
     {
         if(!playing) return;
+        if(status!=null && player!=null) status.text="SCORE "+((player.Length-10)*10)+"  •  LENGTH "+player.Length;
     }
 }
