@@ -13,6 +13,8 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private static Sprite circleSprite;
     private static Sprite squareSprite;
     private static Sprite[] artSprites;
+    private static Sprite polygonHeadSprite;
+    private static Sprite polygonBodySprite;
     private static OfflineGameBootstrap instance;
     private Canvas canvas;
     private Text status;
@@ -39,16 +41,54 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private void LoadArt()
     {
         Texture2D sheet = Resources.Load<Texture2D>("GameArt/sprite_sheet");
-        if (sheet == null) { Debug.LogWarning("GameArt sprite_sheet.png missing; using procedural fallback."); return; }
-        artSprites = new Sprite[16];
-        int cellW = sheet.width / 4, cellH = sheet.height / 4;
-        for (int i = 0; i < 16; i++) {
-            int col = i % 4, row = i / 4;
-            artSprites[i] = Sprite.Create(sheet,
-                new Rect(col * cellW, sheet.height - (row + 1) * cellH, cellW, cellH),
-                new Vector2(.5f,.5f), 128f);
-            artSprites[i].name = "GameArt_" + i;
+        if (sheet != null) {
+            // Skip source row 0: those are pre-rendered 3D worm heads.
+            // Keep only food, fruit/rewards and effect icons from rows 1-3.
+            artSprites = new Sprite[12];
+            int cellW = sheet.width / 4, cellH = sheet.height / 4;
+            for (int i = 0; i < 12; i++) {
+                int sourceRow = (i / 4) + 1;
+                int col = i % 4;
+                artSprites[i] = Sprite.Create(sheet,
+                    new Rect(col * cellW, sheet.height - (sourceRow + 1) * cellH, cellW, cellH),
+                    new Vector2(.5f,.5f), 128f);
+                artSprites[i].name = "FoodEffect_" + i;
+            }
+        } else {
+            Debug.LogWarning("GameArt sprite_sheet.png missing; using procedural art.");
         }
+        polygonHeadSprite = MakePolygonSprite(new Vector2[] {
+            new Vector2(32,62), new Vector2(52,43), new Vector2(57,25),
+            new Vector2(48,8), new Vector2(32,2), new Vector2(16,8),
+            new Vector2(7,25), new Vector2(12,43)
+        });
+        polygonBodySprite = MakePolygonSprite(new Vector2[] {
+            new Vector2(32,62), new Vector2(55,50), new Vector2(62,32),
+            new Vector2(55,14), new Vector2(32,2), new Vector2(9,14),
+            new Vector2(2,32), new Vector2(9,50)
+        });
+    }
+
+    private Sprite MakePolygonSprite(Vector2[] points)
+    {
+        const int size = 64;
+        var tex = new Texture2D(size,size,TextureFormat.RGBA32,false);
+        tex.filterMode = FilterMode.Bilinear;
+        var pixels = new Color[size*size];
+        for (int y=0;y<size;y++) for (int x=0;x<size;x++) {
+            bool inside = false;
+            for (int i=0,j=points.Length-1;i<points.Length;j=i++) {
+                Vector2 a=points[i], b=points[j];
+                if (((a.y>y)!=(b.y>y)) &&
+                    (x < (b.x-a.x)*(y-a.y)/(b.y-a.y+0.0001f)+a.x)) inside=!inside;
+            }
+            if (inside) {
+                float edge = Mathf.Min(x, y, size-1-x, size-1-y);
+                pixels[y*size+x] = edge < 2 ? new Color(.08f,.12f,.16f,1) : Color.white;
+            } else pixels[y*size+x]=Color.clear;
+        }
+        tex.SetPixels(pixels); tex.Apply();
+        return Sprite.Create(tex,new Rect(0,0,size,size),new Vector2(.5f,.5f),64);
     }
 
     private void EnsureCamera()
@@ -148,7 +188,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         if (artSprites != null && artSprites.Length > 0) {
             var art = new GameObject("Menu Worm Art"); art.transform.SetParent(canvas.transform,false);
             var rt=art.AddComponent<RectTransform>(); rt.anchorMin=rt.anchorMax=new Vector2(.5f,.5f); rt.anchoredPosition=new Vector2(0,-235); rt.sizeDelta=new Vector2(140,100);
-            var image=art.AddComponent<Image>(); image.sprite=artSprites[0]; image.preserveAspect=true;
+            var image=art.AddComponent<Image>(); image.sprite=polygonHeadSprite; image.color=Skins[selectedSkin]; image.preserveAspect=true;
         }
     }
 
@@ -182,7 +222,10 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     {
         var go=new GameObject(name); worldObjects.Add(go); go.transform.position=pos; go.transform.localScale=Vector3.one*scale;
         var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
-        if (name == "Food" && artSprites != null) sr.sprite=artSprites[4+Random.Range(0,4)];
+        if (name == "Food" && artSprites != null) {
+            sr.sprite=artSprites[Random.Range(0,8)];
+            sr.color=Color.white;
+        }
         return go;
     }
 
@@ -191,7 +234,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         var go=new GameObject("Body Segment Template");
         worldObjects.Add(go);
         go.hideFlags=HideFlags.HideInHierarchy;
-        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
+        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=polygonBodySprite != null ? polygonBodySprite : Circle(); sr.color=color;
         go.transform.localScale=Vector3.one*.46f;
         go.SetActive(false);
         return go.transform;
@@ -218,13 +261,11 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private void MakeDotChild(Transform parent,string name,float scale,Color color)
     {
         var go=new GameObject(name); go.transform.SetParent(parent,false); go.transform.localScale=Vector3.one*scale;
-        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
-        if (name.EndsWith("Head") && artSprites != null) {
-            int skin = parent.name == "Player" ? selectedSkin % 4 : (selectedSkin + parent.GetSiblingIndex() + 1) % 4;
-            sr.sprite=artSprites[skin];
-            sr.color=Color.white;
-            go.transform.localScale=Vector3.one*(scale*1.3f);
-        }
+        var sr=go.AddComponent<SpriteRenderer>();
+        bool isHead=name.EndsWith("Head");
+        sr.sprite=isHead && polygonHeadSprite!=null ? polygonHeadSprite : Circle();
+        sr.color=color;
+        if (isHead) go.transform.localScale=Vector3.one*(scale*1.3f);
     }
 
     private void MakeDotChildAt(Transform parent,string name,float scale,Color color,Vector2 localPosition)
