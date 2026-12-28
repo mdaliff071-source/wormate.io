@@ -1,0 +1,40 @@
+name: Godot Android ARMv7 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [godot-phone-port]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/godot-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Export Android APK
+        run: |
+          mkdir -p Builds/Android
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/project" \
+            -w /project/godot \
+            barichello/godot-ci:4.3.3 \
+            godot --headless --verbose --path . --export-debug Android ../Builds/Android/wormate.io.apk
+      - name: Verify APK
+        run: |
+          test -s Builds/Android/wormate.io.apk
+          file Builds/Android/wormate.io.apk
+          ls -lh Builds/Android/wormate.io.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wormate.io-android-armv7
+          path: Builds/Android/wormate.io.apk
+          if-no-files-found: error
+          retention-days: 14
