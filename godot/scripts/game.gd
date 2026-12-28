@@ -87,8 +87,8 @@ func _draw_worm(path: Array, color: Color, radius: float, is_player: bool) -> vo
 	draw_circle(head, radius + 2, color.lightened(0.12))
 	var forward := player_dir if is_player else Vector2.UP
 	var side := forward.orthogonal()
-	for sign in [-1.0, 1.0]:
-		var eye := head + forward * radius * 0.30 + side * radius * 0.42 * sign
+	for eye_side: float in [-1.0, 1.0]:
+		var eye: Vector2 = head + forward * radius * 0.30 + side * radius * 0.42 * eye_side
 		draw_circle(eye, radius * 0.24, Color.WHITE)
 		draw_circle(eye + forward * radius * 0.08, radius * 0.12, Color("#14202b"))
 
