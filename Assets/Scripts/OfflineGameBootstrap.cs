@@ -231,10 +231,10 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
 
     private Transform CreateSegmentPrefab(Color color)
     {
-        var go=new GameObject("Body Segment Template");
+        var go=new GameObject("Body Polygon Template");
         worldObjects.Add(go);
         go.hideFlags=HideFlags.HideInHierarchy;
-        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=polygonBodySprite != null ? polygonBodySprite : Circle(); sr.color=color;
+        go.AddComponent<PolygonWormPart>().Build(false,color);
         go.transform.localScale=Vector3.one*.46f;
         go.SetActive(false);
         return go.transform;
@@ -261,11 +261,15 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private void MakeDotChild(Transform parent,string name,float scale,Color color)
     {
         var go=new GameObject(name); go.transform.SetParent(parent,false); go.transform.localScale=Vector3.one*scale;
-        var sr=go.AddComponent<SpriteRenderer>();
         bool isHead=name.EndsWith("Head");
-        sr.sprite=isHead && polygonHeadSprite!=null ? polygonHeadSprite : Circle();
-        sr.color=color;
-        if (isHead) go.transform.localScale=Vector3.one*(scale*1.3f);
+        if (isHead) {
+            go.AddComponent<PolygonWormPart>().Build(true,color);
+            go.transform.localScale=Vector3.one*(scale*1.3f);
+        } else {
+            var sr=go.AddComponent<SpriteRenderer>();
+            sr.sprite=Circle();
+            sr.color=color;
+        }
     }
 
     private void MakeDotChildAt(Transform parent,string name,float scale,Color color,Vector2 localPosition)
