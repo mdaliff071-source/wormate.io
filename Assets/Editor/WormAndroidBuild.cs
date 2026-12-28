@@ -6,6 +6,20 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
+
+public sealed class WormAndroidGraphicsSetup : IPreprocessBuildWithReport
+{
+    public int callbackOrder => -1000;
+
+    public void OnPreprocessBuild(BuildReport report)
+    {
+        if (report.summary.platform != BuildTarget.Android) return;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES2 });
+        Debug.Log("Android graphics API locked to OpenGL ES 2.0.");
+    }
+}
 
 public static class WormAndroidBuild
 {
@@ -13,7 +27,7 @@ public static class WormAndroidBuild
     private const string AppName = "wormate.io";
     private const string OutputPath = "Builds/Android/wormate.io.apk";
 
-    [MenuItem("Worm Arena/Build Android ARMv7 APK")]
+    [MenuItem("Worm Arena/Build Android ARMv7 GLES2 APK")]
     public static void BuildApk()
     {
         ConfigureAndroid();
@@ -58,6 +72,8 @@ public static class WormAndroidBuild
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
         PlayerSettings.Android.useCustomKeystore = false;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES2 });
     }
 }
 #endif
