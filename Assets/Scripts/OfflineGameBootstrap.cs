@@ -10,7 +10,8 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         new Color(1f,0.48f,0.12f), new Color(0.82f,0.28f,0.88f),
         new Color(1f,0.78f,0.12f), new Color(0.12f,0.82f,0.86f)
     };
-    private static Sprite circleSprite;\n    private static Sprite squareSprite;
+    private static Sprite circleSprite;
+    private static Sprite squareSprite;
     private static OfflineGameBootstrap instance;
     private Canvas canvas;
     private Text status;
@@ -18,7 +19,8 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private WormController player;
     private bool playing;
     private readonly List<GameObject> worldObjects = new List<GameObject>();
-    private Image[] skinImages;\n    private RectTransform[] skinRects;
+    private Image[] skinImages;
+    private RectTransform[] skinRects;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void CreateBootstrap()
@@ -139,7 +141,12 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         MakeButton("BACK",new Vector2(-470,-285),new Vector2(180,60),BuildMenu,new Color(.25f,.32f,.4f));
     }
 
-    private void RefreshSkinButtons()\n    {\n        if(skinImages==null)return;\n        for(int i=0;i<skinImages.Length;i++) if(skinImages[i]!=null)\n            { skinImages[i].color=i==selectedSkin?Skins[i]:Skins[i]*.58f; if(skinRects[i]!=null)skinRects[i].localScale=Vector3.one*(i==selectedSkin?1.12f:1f); }\n    }
+    private void RefreshSkinButtons()
+    {
+        if(skinImages==null)return;
+        for(int i=0;i<skinImages.Length;i++) if(skinImages[i]!=null)
+            { skinImages[i].color=i==selectedSkin?Skins[i]:Skins[i]*.58f; if(skinRects[i]!=null)skinRects[i].localScale=Vector3.one*(i==selectedSkin?1.12f:1f); }
+    }
 
     private GameObject MakeDot(string name, Vector2 pos, float scale, Color color)
     {
@@ -181,7 +188,8 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     {
         ClearWorld(); playing=true; BuildCanvas();
         var cam=Camera.main; cam.orthographicSize=9f;
-        var floor=MakeDot("Arena Floor",Vector2.zero,1f,new Color(.08f,.23f,.25f));\n        floor.GetComponent<SpriteRenderer>().sprite=Square(); floor.transform.localScale=new Vector3(38,38,1);
+        var floor=MakeDot("Arena Floor",Vector2.zero,1f,new Color(.08f,.23f,.25f));
+        floor.GetComponent<SpriteRenderer>().sprite=Square(); floor.transform.localScale=new Vector3(38,38,1);
         // A light grid of decorative food-like dots makes the arena readable.
         for(int i=0;i<150;i++) {
             Vector2 p=Random.insideUnitCircle*17f;
@@ -200,7 +208,10 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         }
         var controller=cam.GetComponent<OfflineTouchControls>();
         if(controller==null) controller=cam.gameObject.AddComponent<OfflineTouchControls>();
-        controller.SetPlayer(player);\n        var follow=cam.GetComponent<FollowCamera2D>();\n        if(follow==null) follow=cam.gameObject.AddComponent<FollowCamera2D>();\n        follow.SetTarget(player.transform);
+        controller.SetPlayer(player);
+        var follow=cam.GetComponent<FollowCamera2D>();
+        if(follow==null) follow=cam.gameObject.AddComponent<FollowCamera2D>();
+        follow.SetTarget(player.transform);
         MakeText("OFFLINE MATCH  •  5 BOTS",new Vector2(0,315),new Vector2(600,45),22,Color.white);
         MakeButton("MENU",new Vector2(-540,300),new Vector2(150,58),BuildMenu,new Color(.22f,.28f,.35f));
     }
