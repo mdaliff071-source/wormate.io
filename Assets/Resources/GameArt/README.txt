@@ -1,0 +1,1 @@
+Place the generated transparent 4x4 sprite sheet at this folder as sprite_sheet.png. OfflineGameBootstrap loads Resources/GameArt/sprite_sheet at runtime and slices the 16 sprites into four worm heads, four pellets, four foods and four power-ups.
