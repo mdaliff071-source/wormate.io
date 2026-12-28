@@ -12,6 +12,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     };
     private static Sprite circleSprite;
     private static Sprite squareSprite;
+    private static Sprite[] artSprites;
     private static OfflineGameBootstrap instance;
     private Canvas canvas;
     private Text status;
@@ -22,24 +23,32 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private Image[] skinImages;
     private RectTransform[] skinRects;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    private static void CreateBootstrap()
-    {
-        if (instance != null) return;
-        var root = new GameObject("OfflineGame");
-        DontDestroyOnLoad(root);
-        instance = root.AddComponent<OfflineGameBootstrap>();
-    }
-
     private void Awake()
     {
         if (instance != null && instance != this) { Destroy(gameObject); return; }
         instance = this;
+        DontDestroyOnLoad(gameObject);
         Application.targetFrameRate = 60;
         Screen.orientation = ScreenOrientation.LandscapeLeft;
+        LoadArt();
         EnsureCamera();
         EnsureEventSystem();
         BuildMenu();
+    }
+
+    private void LoadArt()
+    {
+        Texture2D sheet = Resources.Load<Texture2D>("GameArt/sprite_sheet");
+        if (sheet == null) { Debug.LogWarning("GameArt sprite_sheet.png missing; using procedural fallback."); return; }
+        artSprites = new Sprite[16];
+        int cellW = sheet.width / 4, cellH = sheet.height / 4;
+        for (int i = 0; i < 16; i++) {
+            int col = i % 4, row = i / 4;
+            artSprites[i] = Sprite.Create(sheet,
+                new Rect(col * cellW, sheet.height - (row + 1) * cellH, cellW, cellH),
+                new Vector2(.5f,.5f), 128f);
+            artSprites[i].name = "GameArt_" + i;
+        }
     }
 
     private void EnsureCamera()
@@ -136,6 +145,11 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         MakeText("OFFLINE • SURVIVE • GROW",new Vector2(0,120),new Vector2(700,55),24,new Color(.65f,.86f,.92f));
         MakeButton("PLAY",new Vector2(0,-25),new Vector2(300,90),BuildSkinSelect,new Color(.08f,.58f,.35f));
         MakeText("Offline mode  |  Bots included",new Vector2(0,-125),new Vector2(600,45),22,Color.white);
+        if (artSprites != null && artSprites.Length > 0) {
+            var art = new GameObject("Menu Worm Art"); art.transform.SetParent(canvas.transform,false);
+            var rt=art.AddComponent<RectTransform>(); rt.anchorMin=rt.anchorMax=new Vector2(.5f,.5f); rt.anchoredPosition=new Vector2(0,-235); rt.sizeDelta=new Vector2(140,100);
+            var image=art.AddComponent<Image>(); image.sprite=artSprites[0]; image.preserveAspect=true;
+        }
     }
 
     private void BuildSkinSelect()
@@ -167,7 +181,9 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private GameObject MakeDot(string name, Vector2 pos, float scale, Color color)
     {
         var go=new GameObject(name); worldObjects.Add(go); go.transform.position=pos; go.transform.localScale=Vector3.one*scale;
-        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color; return go;
+        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
+        if (name == "Food" && artSprites != null) sr.sprite=artSprites[4+Random.Range(0,4)];
+        return go;
     }
 
     private Transform CreateSegmentPrefab(Color color)
@@ -203,6 +219,12 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     {
         var go=new GameObject(name); go.transform.SetParent(parent,false); go.transform.localScale=Vector3.one*scale;
         var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
+        if (name.EndsWith("Head") && artSprites != null) {
+            int skin = parent.name == "Player" ? selectedSkin % 4 : (selectedSkin + parent.GetSiblingIndex() + 1) % 4;
+            sr.sprite=artSprites[skin];
+            sr.color=Color.white;
+            go.transform.localScale=Vector3.one*(scale*1.3f);
+        }
     }
 
     private void MakeDotChildAt(Transform parent,string name,float scale,Color color,Vector2 localPosition)
@@ -218,7 +240,6 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         var cam=Camera.main; cam.orthographicSize=9f;
         var floor=MakeDot("Arena Floor",Vector2.zero,1f,new Color(.08f,.23f,.25f));
         floor.GetComponent<SpriteRenderer>().sprite=Square(); floor.transform.localScale=new Vector3(38,38,1);
-        // A light grid of decorative food-like dots makes the arena readable.
         for(int i=0;i<150;i++) {
             Vector2 p=Random.insideUnitCircle*17f;
             var food=MakeDot("Food",p,Random.Range(.12f,.18f),new Color(Random.Range(.65f,1f),Random.Range(.45f,1f),.18f));
