@@ -25,7 +25,16 @@ jobs:
             -v "$GITHUB_WORKSPACE:/project" \
             -w /project/godot \
             barichello/godot-ci:4.3 \
-            godot --headless --verbose --path . --export-debug Android ../Builds/Android/wormate.io.apk
+            sh -lc '
+              set -eu
+              mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+              wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O /tmp/godot-templates.tpz
+              mkdir -p /tmp/godot-templates
+              unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+              cp -R /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.3.stable/"
+              godot --headless --editor --path . --quit
+              godot --headless --verbose --path . --export-debug Android ../Builds/Android/wormate.io.apk
+            '
       - name: Verify APK
         run: |
           test -s Builds/Android/wormate.io.apk
