@@ -26,9 +26,9 @@ public sealed class OfflineBotAI : MonoBehaviour
         Vector2 chosen=Random.insideUnitCircle*14f;
         foreach(FoodPellet pellet in foods)
         {
-            if(food==null || food.name!="Food") continue;
-            float distance=Vector2.Distance(transform.position,food.transform.position);
-            if(distance<best){best=distance;chosen=food.transform.position;}
+            if(pellet==null) continue;
+            float distance=Vector2.Distance(transform.position,pellet.transform.position);
+            if(distance<best){best=distance;chosen=pellet.transform.position;}
         }
         target=chosen;
         boost=Random.value<.18f;
