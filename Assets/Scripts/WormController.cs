@@ -22,7 +22,7 @@ public sealed class WormController : MonoBehaviour
 
     private void Awake()
     {
-        body=GetComponent<Rigidbody2D>(); body.gravityScale=0; body.freezeRotation=true;
+        body=GetComponent<Rigidbody2D>(); body.gravityScale=0; body.constraints=RigidbodyConstraints2D.None;
         body.interpolation=RigidbodyInterpolation2D.Interpolate; path.Add(transform.position);
         for(int i=0;i<startingSegments;i++) AddSegment();
     }
