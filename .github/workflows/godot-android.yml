@@ -24,7 +24,7 @@ jobs:
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/project" \
             -w /project/godot \
-            barichello/godot-ci:4.3.3 \
+            barichello/godot-ci:4.3 \
             godot --headless --verbose --path . --export-debug Android ../Builds/Android/wormate.io.apk
       - name: Verify APK
         run: |
