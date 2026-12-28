@@ -30,7 +30,19 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager --sdk_root="$ANDROID_HOME" --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -d "$ANDROID_HOME/platforms/android-34"
+          test -d "$ANDROID_HOME/build-tools/34.0.0"
+          test -d "$ANDROID_HOME/cmake/3.10.2.4988404"
+          test -d "$ANDROID_HOME/ndk/23.2.8568313"
+          echo "Android SDK packages verified."
 
       - name: Install Godot 4.3 and export templates
         run: |
@@ -58,6 +70,7 @@ jobs:
           mkdir -p Builds/Android
           godot --headless --editor --path godot --quit
           godot --headless --verbose --path godot --export-debug Android "$GITHUB_WORKSPACE/Builds/Android/wormate.io.apk"
+          test -s "$GITHUB_WORKSPACE/Builds/Android/wormate.io.apk"
 
       - name: Verify APK
         run: |
