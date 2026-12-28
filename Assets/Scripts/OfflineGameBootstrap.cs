@@ -185,6 +185,10 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     {
         var go=new GameObject(label); worldObjects.Add(go); go.transform.position=pos;
         MakeDotChild(go.transform,label+" Head",.62f,color);
+        MakeDotChildAt(go.transform,label+" Left Eye",.13f,Color.white,new Vector2(-.13f,.15f));
+        MakeDotChildAt(go.transform,label+" Right Eye",.13f,Color.white,new Vector2(.13f,.15f));
+        MakeDotChildAt(go.transform,label+" Left Pupil",.055f,new Color(.04f,.08f,.1f),new Vector2(-.13f,.18f));
+        MakeDotChildAt(go.transform,label+" Right Pupil",.055f,new Color(.04f,.08f,.1f),new Vector2(.13f,.18f));
         var rb=go.AddComponent<Rigidbody2D>(); rb.gravityScale=0; rb.constraints=RigidbodyConstraints2D.None;
         var collider=go.AddComponent<CircleCollider2D>(); collider.radius=.42f;
         var worm=go.AddComponent<WormController>();
@@ -198,6 +202,13 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private void MakeDotChild(Transform parent,string name,float scale,Color color)
     {
         var go=new GameObject(name); go.transform.SetParent(parent,false); go.transform.localScale=Vector3.one*scale;
+        var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
+    }
+
+    private void MakeDotChildAt(Transform parent,string name,float scale,Color color,Vector2 localPosition)
+    {
+        var go=new GameObject(name); go.transform.SetParent(parent,false);
+        go.transform.localPosition=localPosition; go.transform.localScale=Vector3.one*scale;
         var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
     }
 
@@ -230,6 +241,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         if(follow==null) follow=cam.gameObject.AddComponent<FollowCamera2D>();
         follow.SetTarget(player.transform);
         MakeText("OFFLINE MATCH  •  5 BOTS",new Vector2(0,315),new Vector2(600,45),22,Color.white);
+        MakeText("DRAG TO STEER  •  TOP EDGE TO BOOST",new Vector2(0,-325),new Vector2(700,38),18,new Color(.8f,.9f,.92f));
         MakeButton("MENU",new Vector2(-540,300),new Vector2(150,58),BuildMenu,new Color(.22f,.28f,.35f));
     }
 
