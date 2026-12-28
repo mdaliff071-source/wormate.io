@@ -1,10 +1,10 @@
-# Unity Android ARMv7 build. Pushes to this workflow file trigger a build.
+# Unity Android ARMv7 + OpenGL ES 2.0 build.
 name: Unity Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, godot-phone-port]
     paths:
       - 'Assets/**'
       - 'Packages/**'
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build-android:
-    name: Build wormate.io APK (ARMv7)
+    name: Build wormate.io APK (ARMv7 GLES2)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -50,20 +50,26 @@ jobs:
           androidVersionCode: 1
           allowDirtyBuild: true
 
-      - name: Rename APK
+      - name: Verify ARMv7 APK and rename
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p Builds/Android
           apk="$(find build/Android -type f -name '*.apk' -print -quit)"
           test -n "$apk"
+          unzip -l "$apk" > /tmp/apk-files.txt
+          grep -q 'lib/armeabi-v7a/libunity.so' /tmp/apk-files.txt
+          if grep -q 'lib/arm64-v8a/' /tmp/apk-files.txt; then
+            echo "Unexpected ARM64 libraries in ARMv7-only APK"
+            exit 1
+          fi
           cp "$apk" Builds/Android/wormate.io.apk
           ls -lh Builds/Android/wormate.io.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: wormate.io-android-armv7
+          name: wormate.io-android-armv7-gles2
           path: Builds/Android/wormate.io.apk
           if-no-files-found: error
           retention-days: 14
