@@ -29,7 +29,15 @@ public sealed class WormController : MonoBehaviour
     public void Configure(Transform prefab,int count)
     {
         bodySegmentPrefab=prefab; startingSegments=count;
-        if(body!=null && segments.Count==0) for(int i=0;i<count;i++) AddSegment();
+        if(body!=null && segments.Count==0)
+        {
+            path.Clear();
+            float pathStep=segmentSpacing*.42f;
+            for(int i=0;i<count*3+8;i++)
+                path.Add(transform.position-(Vector3)(Forward*(i*pathStep)));
+            for(int i=0;i<count;i++) AddSegment();
+            FollowBody();
+        }
     }
     public void SetInput(float horizontal,bool boost){steering=Mathf.Clamp(horizontal,-1,1);boosting=boost;}
     public void AddSegment()
