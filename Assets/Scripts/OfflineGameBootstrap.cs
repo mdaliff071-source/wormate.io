@@ -10,7 +10,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         new Color(1f,0.48f,0.12f), new Color(0.82f,0.28f,0.88f),
         new Color(1f,0.78f,0.12f), new Color(0.12f,0.82f,0.86f)
     };
-    private static Sprite circleSprite;
+    private static Sprite circleSprite;\n    private static Sprite squareSprite;
     private static OfflineGameBootstrap instance;
     private Canvas canvas;
     private Text status;
@@ -18,7 +18,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private WormController player;
     private bool playing;
     private readonly List<GameObject> worldObjects = new List<GameObject>();
-    private Image[] skinImages;
+    private Image[] skinImages;\n    private RectTransform[] skinRects;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void CreateBootstrap()
@@ -139,7 +139,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         MakeButton("BACK",new Vector2(-470,-285),new Vector2(180,60),BuildMenu,new Color(.25f,.32f,.4f));
     }
 
-    private void RefreshSkinButtons()\n    {\n        if(skinImages==null)return;\n        for(int i=0;i<skinImages.Length;i++) if(skinImages[i]!=null)\n            skinImages[i].color=i==selectedSkin?Color.white:Skins[i]*.72f;\n    }
+    private void RefreshSkinButtons()\n    {\n        if(skinImages==null)return;\n        for(int i=0;i<skinImages.Length;i++) if(skinImages[i]!=null)\n            { skinImages[i].color=i==selectedSkin?Skins[i]:Skins[i]*.58f; if(skinRects[i]!=null)skinRects[i].localScale=Vector3.one*(i==selectedSkin?1.12f:1f); }\n    }
 
     private GameObject MakeDot(string name, Vector2 pos, float scale, Color color)
     {
@@ -181,7 +181,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     {
         ClearWorld(); playing=true; BuildCanvas();
         var cam=Camera.main; cam.orthographicSize=9f;
-        MakeDot("Arena Floor",Vector2.zero, new Vector2(40,40).magnitude, new Color(.08f,.23f,.25f)).transform.localScale=new Vector3(40,40,1);
+        var floor=MakeDot("Arena Floor",Vector2.zero,1f,new Color(.08f,.23f,.25f));\n        floor.GetComponent<SpriteRenderer>().sprite=Square(); floor.transform.localScale=new Vector3(38,38,1);
         // A light grid of decorative food-like dots makes the arena readable.
         for(int i=0;i<150;i++) {
             Vector2 p=Random.insideUnitCircle*17f;
