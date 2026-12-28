@@ -57,7 +57,7 @@ jobs:
         run: |
           mkdir -p Builds/Android
           godot --headless --editor --path godot --quit
-          godot --headless --verbose --path godot --export-debug Android Builds/Android/wormate.io.apk
+          godot --headless --verbose --path godot --export-debug Android "$GITHUB_WORKSPACE/Builds/Android/wormate.io.apk"
 
       - name: Verify APK
         run: |
