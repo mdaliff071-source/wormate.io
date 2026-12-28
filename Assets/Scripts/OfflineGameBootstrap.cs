@@ -64,6 +64,17 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
         go.AddComponent<StandaloneInputModule>();
     }
 
+    private Sprite Square()
+    {
+        if(squareSprite!=null)return squareSprite;
+        var tex=new Texture2D(4,4,TextureFormat.RGBA32,false);
+        var pixels=new Color[16];
+        for(int i=0;i<pixels.Length;i++)pixels[i]=Color.white;
+        tex.SetPixels(pixels); tex.Apply();
+        squareSprite=Sprite.Create(tex,new Rect(0,0,4,4),new Vector2(.5f,.5f),4);
+        return squareSprite;
+    }
+
     private Sprite Circle()
     {
         if (circleSprite != null) return circleSprite;
@@ -131,11 +142,16 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     {
         BuildCanvas();
         MakeText("CHOOSE YOUR SKIN",new Vector2(0,220),new Vector2(700,80),48,Color.white);
+        skinImages=new Image[Skins.Length];
+        skinRects=new RectTransform[Skins.Length];
         for(int i=0;i<Skins.Length;i++) {
             int index=i;
             var b=MakeButton((i+1).ToString(),new Vector2(-300+i*120,65),new Vector2(90,90),()=>{selectedSkin=index; RefreshSkinButtons();},Skins[i]);
             b.name="Skin "+(i+1);
+            skinImages[i]=b.GetComponent<Image>();
+            skinRects[i]=b.GetComponent<RectTransform>();
         }
+        RefreshSkinButtons();
         MakeText("Selected skin",new Vector2(0,-30),new Vector2(300,40),22,Color.white);
         MakeButton("PLAY",new Vector2(0,-145),new Vector2(300,90),StartOfflineGame,new Color(.08f,.58f,.35f));
         MakeButton("BACK",new Vector2(-470,-285),new Vector2(180,60),BuildMenu,new Color(.25f,.32f,.4f));
@@ -157,6 +173,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     private Transform CreateSegmentPrefab(Color color)
     {
         var go=new GameObject("Body Segment Template");
+        worldObjects.Add(go);
         go.hideFlags=HideFlags.HideInHierarchy;
         var sr=go.AddComponent<SpriteRenderer>(); sr.sprite=Circle(); sr.color=color;
         go.transform.localScale=Vector3.one*.46f;
@@ -168,7 +185,7 @@ public sealed class OfflineGameBootstrap : MonoBehaviour
     {
         var go=new GameObject(label); worldObjects.Add(go); go.transform.position=pos;
         MakeDotChild(go.transform,label+" Head",.62f,color);
-        var rb=go.AddComponent<Rigidbody2D>(); rb.gravityScale=0; rb.freezeRotation=true;
+        var rb=go.AddComponent<Rigidbody2D>(); rb.gravityScale=0; rb.constraints=RigidbodyConstraints2D.None;
         var collider=go.AddComponent<CircleCollider2D>(); collider.radius=.42f;
         var worm=go.AddComponent<WormController>();
         var prefab=CreateSegmentPrefab(color);
