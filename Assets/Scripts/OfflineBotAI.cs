@@ -21,10 +21,10 @@ public sealed class OfflineBotAI : MonoBehaviour
     private void ChooseTarget()
     {
         // Prefer nearby food so bots visibly explore and collect pellets.
-        GameObject[] foods=GameObject.FindGameObjectsWithTag("Untagged");
+        FoodPellet[] foods=FindObjectsOfType<FoodPellet>();
         float best=18f;
         Vector2 chosen=Random.insideUnitCircle*14f;
-        foreach(GameObject food in foods)
+        foreach(FoodPellet pellet in foods)
         {
             if(food==null || food.name!="Food") continue;
             float distance=Vector2.Distance(transform.position,food.transform.position);
