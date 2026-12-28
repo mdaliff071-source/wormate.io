@@ -25,6 +25,9 @@ An original 2D offline arena-worm game prototype made with Unity and C#. It uses
 
 The startup flow and arena are created by `OfflineGameBootstrap.cs` at runtime, so the scene can remain minimal.
 
+## Android export
+See [ANDROID_BUILD.md](ANDROID_BUILD.md). In Unity Editor, use **Worm Arena > Build Android ARMv7 APK**. The export script targets `Builds/Android/wormate.io.apk` with IL2CPP and ARMv7.
+
 ## Verification status
 The source files and build-scene configuration have been committed to GitHub. Unity Editor compilation, device testing, and the Android APK build have **not** yet been run in this environment. No verified APK is included yet. The APK should only be marked ready after a successful Unity build and a real device test.
 
