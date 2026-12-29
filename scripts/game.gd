@@ -3,7 +3,6 @@ extends Node2D
 const WORLD_SIZE = Vector2(2600, 1800)
 const FOOD_COUNT = 170
 const BOT_COUNT = 5
-const TAU = 6.2831853
 
 var rng = RandomNumberGenerator.new()
 var mode = "menu"
