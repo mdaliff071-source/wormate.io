@@ -24,6 +24,10 @@ var food_textures = []
 func _ready():
 	rng.randomize()
 	OS.window_fullscreen = true
+	var font_owner = Control.new()
+	font_owner.name = "FontSource"
+	add_child(font_owner)
+	font = font_owner.get_font("font")
 	_load_art()
 	_reset_player()
 	set_process(true)
@@ -202,7 +206,4 @@ func _draw_hud(size):
 	draw_string(get_font(), Vector2(18, size.y - 22), "Drag to steer", Color("#d8f4ff"))
 
 func get_font():
-	return get_font_default()
-
-func get_font_default():
-	return Control.new().get_font("font")
+	return font
