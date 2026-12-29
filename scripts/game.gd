@@ -129,7 +129,7 @@ func _update_worm(w, delta, is_player):
 	w.body.push_front(w.pos)
 	var spacing = 12.0
 	while w.body.size() > 2 and w.body[1].distance_to(w.body[0]) < spacing:
-		w.body.remove_at(1)
+		w.body.remove(1)
 	while w.body.size() > w.length + 14:
 		w.body.pop_back()
 
