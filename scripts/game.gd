@@ -1,6 +1,9 @@
 extends Node2D
 
-const WORLD_SIZE = Vector2(2600, 1800)
+var world_size = Vector2(2600, 1800)
+var room_boost_multiplier = 1.45
+var room_food_rate = 1.0
+var room_config = {}
 const FOOD_COUNT = 65
 const MAX_FOODS = 180
 
@@ -67,7 +70,7 @@ func _load_art():
 				food_textures.append(atlas)
 
 func _reset_player():
-	player = {"pos": WORLD_SIZE * 0.5, "angle": 0.0, "speed": 205.0, "body": [], "color": skins[skin_index], "length": 14}
+	player = {"pos": world_size * 0.5, "angle": 0.0, "speed": float(room_config.get("speed", 205.0)), "body": [], "color": skins[skin_index], "length": 14}
 	for i in range(14):
 		player.body.append(player.pos + Vector2(-i * 12.0, 0))
 	score = 0
@@ -77,7 +80,7 @@ func _reset_player():
 	foods.clear()
 	powerups.clear()
 	for i in range(FOOD_COUNT):
-		foods.append({"pos": Vector2(rng.randf_range(45, WORLD_SIZE.x - 45), rng.randf_range(45, WORLD_SIZE.y - 45)), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 12), "art": rng.randi_range(0, 11)})
+		foods.append({"pos": Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45)), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 12), "art": rng.randi_range(0, 11)})
 	for i in range(3):
 		_spawn_powerup()
 	camera_pos = player.pos
@@ -227,11 +230,26 @@ func _handle_network_packet(packet):
 		remote_players[str(entry.get("id", ""))] = entry
 	elif kind == "player_left":
 		remote_players.erase(str(packet.get("id", "")))
+	elif kind == "room_config":
+		_apply_room_config(packet.get("config", {}))
 	elif kind == "state":
 		var entry = packet.get("player", {})
 		var id = str(entry.get("id", ""))
 		if id != "":
 			remote_players[id] = entry
+
+func _apply_room_config(config):
+	room_config = config.duplicate(true)
+	world_size = Vector2(
+		clamp(float(config.get("worldWidth", world_size.x)), 500.0, 10000.0),
+		clamp(float(config.get("worldHeight", world_size.y)), 500.0, 10000.0)
+	)
+	room_boost_multiplier = clamp(float(config.get("boostMultiplier", room_boost_multiplier)), 1.0, 3.0)
+	room_food_rate = clamp(float(config.get("foodRate", room_food_rate)), 0.1, 10.0)
+	if player.has("speed"):
+		player.speed = clamp(float(config.get("speed", player.speed)), 50.0, 500.0)
+	player.pos.x = clamp(player.pos.x, 30.0, world_size.x - 30.0)
+	player.pos.y = clamp(player.pos.y, 30.0, world_size.y - 30.0)
 
 func _update_worm(w, delta, is_player):
 	var target_angle = w.angle
@@ -241,10 +259,10 @@ func _update_worm(w, delta, is_player):
 	w.angle += clamp(diff, -delta * 7.2, delta * 7.2)
 	var speed = w.speed if is_player else 145.0
 	if is_player and boost:
-		speed *= 1.45 * boost_multiplier
+		speed *= room_boost_multiplier * boost_multiplier
 	w.pos += Vector2(cos(w.angle), sin(w.angle)) * speed * delta
-	w.pos.x = clamp(w.pos.x, 30, WORLD_SIZE.x - 30)
-	w.pos.y = clamp(w.pos.y, 30, WORLD_SIZE.y - 30)
+	w.pos.x = clamp(w.pos.x, 30, world_size.x - 30)
+	w.pos.y = clamp(w.pos.y, 30, world_size.y - 30)
 	if w.body.empty() or w.body[0].distance_to(w.pos) >= 12.0:
 		w.body.push_front(w.pos)
 	var wanted = max(12, int(w.length) + 2)
@@ -260,14 +278,16 @@ func _collect_food():
 				food_eaten -= 100
 				player.length += 1
 			score += 10
-			var p = Vector2(rng.randf_range(45, WORLD_SIZE.x - 45), rng.randf_range(45, WORLD_SIZE.y - 45))
+			var p = Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45))
 			_spawn_food(p)
+			for extra in range(max(0, int(ceil(room_food_rate)) - 1)):
+				_spawn_food(Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45)))
 
 
 func _spawn_powerup():
 	var kinds = [2.0, 5.0, 10.0]
 	var multiplier = kinds[rng.randi_range(0, kinds.size() - 1)]
-	powerups.append({"pos": Vector2(rng.randf_range(100, WORLD_SIZE.x - 100), rng.randf_range(100, WORLD_SIZE.y - 100)), "multiplier": multiplier})
+	powerups.append({"pos": Vector2(rng.randf_range(100, world_size.x - 100), rng.randf_range(100, world_size.y - 100)), "multiplier": multiplier})
 
 func _collect_powerups():
 	for i in range(powerups.size() - 1, -1, -1):
@@ -307,18 +327,18 @@ func _draw_menu(size):
 
 func _draw_world():
 	# Arena floor and outer space.
-	draw_rect(Rect2(Vector2(-600, -600), WORLD_SIZE + Vector2(1200, 1200)), Color("#081522"))
+	draw_rect(Rect2(Vector2(-600, -600), world_size + Vector2(1200, 1200)), Color("#081522"))
 	for i in range(12):
-		var sx = fmod(i * 173.0 + i * 19.0, WORLD_SIZE.x + 900.0) - 450.0
-		var sy = fmod(i * 97.0 + i * 43.0, WORLD_SIZE.y + 900.0) - 450.0
+		var sx = fmod(i * 173.0 + i * 19.0, world_size.x + 900.0) - 450.0
+		var sy = fmod(i * 97.0 + i * 43.0, world_size.y + 900.0) - 450.0
 		draw_circle(Vector2(sx, sy), 1.5, Color(0.42, 0.72, 0.9, 0.22))
-	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#102b40"))
-	for x in range(0, int(WORLD_SIZE.x), 160):
-		draw_line(Vector2(x, 0), Vector2(x, WORLD_SIZE.y), Color(0.25, 0.62, 0.78, 0.10), 1)
-	for y in range(0, int(WORLD_SIZE.y), 160):
-		draw_line(Vector2(0, y), Vector2(WORLD_SIZE.x, y), Color(0.25, 0.62, 0.78, 0.10), 1)
-	draw_rect(Rect2(Vector2(-10, -10), WORLD_SIZE + Vector2(20, 20)), Color("#19d9c0"), false, 18)
-	draw_rect(Rect2(Vector2(8, 8), WORLD_SIZE - Vector2(16, 16)), Color(0.12, 0.55, 0.67, 0.45), false, 2)
+	draw_rect(Rect2(Vector2.ZERO, world_size), Color("#102b40"))
+	for x in range(0, int(world_size.x), 160):
+		draw_line(Vector2(x, 0), Vector2(x, world_size.y), Color(0.25, 0.62, 0.78, 0.10), 1)
+	for y in range(0, int(world_size.y), 160):
+		draw_line(Vector2(0, y), Vector2(world_size.x, y), Color(0.25, 0.62, 0.78, 0.10), 1)
+	draw_rect(Rect2(Vector2(-10, -10), world_size + Vector2(20, 20)), Color("#19d9c0"), false, 18)
+	draw_rect(Rect2(Vector2(8, 8), world_size - Vector2(16, 16)), Color(0.12, 0.55, 0.67, 0.45), false, 2)
 	for f in foods:
 		draw_circle(f.pos, f.size, f.color)
 		draw_circle(f.pos + Vector2(-2, -2), f.size * 0.30, Color(1, 1, 1, 0.85))
