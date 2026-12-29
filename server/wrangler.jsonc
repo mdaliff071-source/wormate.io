@@ -1,5 +1,5 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "wormate-io-game",
   "main": "worker.js",
   "compatibility_date": "2026-12-29",
@@ -9,7 +9,10 @@
       { "name": "GAME_ROOMS", "class_name": "GameRoom" }
     ]
   },
-  "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["GameRoom"] }
-  ]
+  "exports": {
+    "GameRoom": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  }
 }
