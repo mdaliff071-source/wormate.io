@@ -1,10 +1,9 @@
-; Godot 3.5.3 mobile project
+ ; Godot 3.5.3 mobile project
 config_version=4
 
 [application]
 config/name="wormate.io"
 run/main_scene="res://scenes/main.tscn"
-config/icon=""
 
 [display]
 window/size/width=960
@@ -19,6 +18,3 @@ environment/default_clear_color=Color(0.035, 0.07, 0.11, 1)
 
 [physics]
 common/enable_pause_aware_picking=true
-
-[application]
-config/name="wormate.io"
