@@ -18,6 +18,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:3.5.3
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -26,10 +28,7 @@ jobs:
           lfs: true
 
       - name: Export Godot 3 Android APK
-        uses: docker://barichello/godot-ci:3.5.3
-        with:
-          args: >
-            godot --path . --no-window --export-debug "Android" build/wormate.io.apk
+        run: godot --path . --no-window --export-debug "Android" build/wormate.io.apk
 
       - name: Verify APK
         run: |
