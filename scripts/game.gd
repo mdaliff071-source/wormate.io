@@ -30,6 +30,13 @@ var font = null
 var sheet = null
 var food_textures = []
 var death_reason = ""
+const SERVER_BASE_URL = ""
+var selected_region = "asia"
+var ws = null
+var ws_status = "SERVER NOT DEPLOYED"
+var ws_join_sent = false
+var ws_send_timer = 0.0
+var remote_players = {}
 
 func _ready():
 	rng.randomize()
@@ -39,6 +46,7 @@ func _ready():
 	add_child(font_owner)
 	font = font_owner.get_font("font")
 	_load_art()
+	ws = WebSocketClient.new()
 	_reset_player()
 	set_process(true)
 	set_process_input(true)
@@ -76,6 +84,7 @@ func _reset_player():
 
 func _process(delta):
 	world_time += delta
+	_network_poll(delta)
 	if mode == "game":
 		_update_worm(player, delta, true)
 		_check_collisions()
@@ -96,8 +105,7 @@ func _input(event):
 			if mode == "menu":
 				_menu_tap(event.position)
 			elif mode == "dead":
-				_reset_player()
-				mode = "game"
+				_start_game()
 			elif event.position.x < get_viewport_rect().size.x * 0.48 and event.position.y > get_viewport_rect().size.y * 0.48 and joystick_touch_id == -1:
 				joystick_touch_id = tid
 				joystick_active = true
@@ -122,8 +130,7 @@ func _input(event):
 			if mode == "menu":
 				_menu_tap(event.position)
 			elif mode == "dead":
-				_reset_player()
-				mode = "game"
+				_start_game()
 			elif event.position.x > get_viewport_rect().size.x * 0.70 and event.position.y > get_viewport_rect().size.y * 0.58:
 				boost = true
 			else:
@@ -141,14 +148,90 @@ func _input(event):
 
 func _menu_tap(p):
 	var size = get_viewport_rect().size
-	if p.y > size.y * 0.48 and p.y < size.y * 0.66:
+	if p.y > size.y * 0.48 and p.y < size.y * 0.60:
 		if p.x < size.x * 0.5:
 			skin_index = (skin_index + skins.size() - 1) % skins.size()
 		else:
 			skin_index = (skin_index + 1) % skins.size()
+	elif p.y >= size.y * 0.60 and p.y < size.y * 0.69:
+		selected_region = "usa" if selected_region == "asia" else "asia"
 	elif p.y > size.y * 0.70:
-		_reset_player()
-		mode = "game"
+		_start_game()
+
+func _start_game():
+	_reset_player()
+	mode = "game"
+	remote_players.clear()
+	ws_join_sent = false
+	if SERVER_BASE_URL == "":
+		ws_status = "SERVER NOT DEPLOYED"
+		return
+	if ws == null:
+		ws = WebSocketClient.new()
+	var endpoint = SERVER_BASE_URL.rstrip("/") + "/" + selected_region
+	var error = ws.connect_to_url(endpoint)
+	if error != OK:
+		ws_status = "CONNECT ERROR " + str(error)
+	else:
+		ws_status = "CONNECTING"
+
+func _network_poll(delta):
+	if ws == null:
+		return
+	ws.poll()
+	var status = ws.get_connection_status()
+	if status == WebSocketClient.CONNECTION_CONNECTED:
+		if not ws_join_sent:
+			_send_network_packet({"type":"join", "name":"Worm", "color":player.color.to_html(false)})
+			ws_join_sent = true
+			ws_status = "ONLINE " + selected_region.to_upper()
+		if mode == "game":
+			ws_send_timer += delta
+			if ws_send_timer >= 0.10:
+				ws_send_timer = 0.0
+				_send_player_state()
+	elif status == WebSocketClient.CONNECTION_CONNECTING:
+		ws_status = "CONNECTING"
+	elif status == WebSocketClient.CONNECTION_DISCONNECTED and ws_join_sent:
+		ws_status = "DISCONNECTED"
+		ws_join_sent = false
+	while ws.get_peer(1) != null and ws.get_peer(1).get_available_packet_count() > 0:
+		var raw = ws.get_peer(1).get_packet().get_string_from_utf8()
+		var parsed = JSON.parse(raw)
+		if parsed.error == OK:
+			_handle_network_packet(parsed.result)
+
+func _send_network_packet(packet):
+	if ws == null or ws.get_connection_status() != WebSocketClient.CONNECTION_CONNECTED:
+		return
+	var peer = ws.get_peer(1)
+	if peer != null:
+		peer.put_packet(JSON.print(packet).to_utf8())
+
+func _send_player_state():
+	var points = []
+	for i in range(min(player.body.size(), 60)):
+		points.append({"x":player.body[i].x, "y":player.body[i].y})
+	_send_network_packet({"type":"state", "player":{
+		"x":player.pos.x, "y":player.pos.y, "angle":player.angle,
+		"score":score, "length":player.length, "body":points
+	}})
+
+func _handle_network_packet(packet):
+	var kind = str(packet.get("type", ""))
+	if kind == "roster":
+		for entry in packet.get("players", []):
+			remote_players[str(entry.get("id", ""))] = entry
+	elif kind == "player_joined":
+		var entry = packet.get("player", {})
+		remote_players[str(entry.get("id", ""))] = entry
+	elif kind == "player_left":
+		remote_players.erase(str(packet.get("id", "")))
+	elif kind == "state":
+		var entry = packet.get("player", {})
+		var id = str(entry.get("id", ""))
+		if id != "":
+			remote_players[id] = entry
 
 func _update_worm(w, delta, is_player):
 	var target_angle = w.angle
@@ -218,6 +301,7 @@ func _draw_menu(size):
 	draw_string(get_font(), Vector2(size.x * 0.5 - 86, size.y * 0.37), "CHOOSE SKIN", Color("#9bb5c4"))
 	draw_circle(Vector2(size.x * 0.5, size.y * 0.53), 35, skins[skin_index])
 	draw_string(get_font(), Vector2(size.x * 0.5 - 145, size.y * 0.55), "<     >    CHANGE", Color("#ffffff"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 100, size.y * 0.66), "REGION: " + selected_region.to_upper() + "  (TAP TO SWITCH)", Color("#9bd8ee"))
 	draw_rect(Rect2(size.x * 0.5 - 110, size.y * 0.70, 220, 62), Color("#20bd78"))
 	draw_string(get_font(), Vector2(size.x * 0.5 - 43, size.y * 0.70 + 40), "PLAY", Color("#ffffff"))
 
@@ -248,6 +332,22 @@ func _draw_world():
 		draw_circle(powerup.pos, 15.0, pc)
 		draw_string(get_font(), powerup.pos + Vector2(-12, 5), "x" + str(int(powerup.multiplier)), Color("#17202a"))
 	_draw_worm(player)
+	for id in remote_players.keys():
+		_draw_remote_worm(remote_players[id])
+
+func _draw_remote_worm(w):
+	var body = w.get("body", [])
+	if body.size() < 2:
+		return
+	var pts = PoolVector2Array()
+	for p in body:
+		pts.append(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
+	var color = Color(str(w.get("color", "#27a4ff")))
+	draw_polyline(pts, color.darkened(0.22), 25.0, true)
+	draw_polyline(pts, color, 21.0, true)
+	var head = Vector2(float(w.get("x", pts[0].x)), float(w.get("y", pts[0].y)))
+	draw_circle(head, 15.0, color.lightened(0.15))
+	draw_string(get_font(), head + Vector2(-24, -24), str(w.get("name", "Player")), Color.white)
 
 func _draw_worm(w):
 	if w.body.size() < 2:
@@ -286,7 +386,7 @@ func _draw_hud(size):
 	draw_arc(bc, 48.0, 0.0, TAU, 36, Color(0.35, 0.82, 1.0, 0.9), 4.0, true)
 	draw_circle(bc, 35.0, Color(0.10, 0.62, 0.88, 0.78) if boost else Color(0.12, 0.42, 0.62, 0.72))
 	draw_string(get_font(), Vector2(bc.x - 28, bc.y + 5), "BOOST", Color.white)
-	draw_string(get_font(), Vector2(18, size.y - 22), "JOYSTICK: MOVE", Color("#d8f4ff"))
+	draw_string(get_font(), Vector2(18, size.y - 22), "JOYSTICK: MOVE  |  " + ws_status, Color("#d8f4ff"))
 
 func get_font():
 	return font
