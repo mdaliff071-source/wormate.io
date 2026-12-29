@@ -46,14 +46,19 @@ jobs:
       - name: Install Godot 3.5.3 editor and export templates
         shell: bash
         run: |
-          set -euo pipefail
-          wget -q --tries=3 https://github.com/godotengine/godot/releases/download/3.5.3-stable/Godot_v3.5.3-stable_linux_headless.64.zip -O /tmp/godot.zip
+          set -euxo pipefail
+          GODOT_RELEASE="https://github.com/godotengine/godot/releases/download/3.5.3-stable"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 "$GODOT_RELEASE/Godot_v3.5.3-stable_linux_headless.64.zip" --output /tmp/godot.zip
+          test -s /tmp/godot.zip
+          unzip -t /tmp/godot.zip
+          mkdir -p /tmp/godot
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install -m 0755 /tmp/godot/Godot_v3.5.3-stable_linux_headless.64 /usr/local/bin/godot
           godot --version
 
-          wget -q --tries=3 https://downloads.tuxfamily.org/godotengine/3.5.3/Godot_v3.5.3-stable_export_templates.tpz -O /tmp/templates.tpz
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 "$GODOT_RELEASE/Godot_v3.5.3-stable_export_templates.tpz" --output /tmp/templates.tpz
           test -s /tmp/templates.tpz
+          unzip -t /tmp/templates.tpz
           mkdir -p /tmp/godot-templates
           unzip -q /tmp/templates.tpz -d /tmp/godot-templates
 
@@ -61,7 +66,11 @@ jobs:
           mkdir -p "$TEMPLATE_DIR"
           for template in android_debug.apk android_release.apk android_source.zip; do
             source_file="$(find /tmp/godot-templates -type f -name "$template" -print -quit)"
-            test -n "$source_file"
+            if [ -z "$source_file" ]; then
+              echo "Missing Godot export template: $template"
+              find /tmp/godot-templates -maxdepth 4 -type f
+              exit 1
+            fi
             cp "$source_file" "$TEMPLATE_DIR/$template"
           done
           printf '3.5.3.stable\n' > "$TEMPLATE_DIR/version.txt"
