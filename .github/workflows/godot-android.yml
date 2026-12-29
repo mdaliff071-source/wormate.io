@@ -54,7 +54,11 @@ jobs:
           mkdir -p /tmp/godot
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install -m 0755 /tmp/godot/Godot_v3.5.3-stable_linux_headless.64 /usr/local/bin/godot
-          godot --version
+          GODOT_VERSION_STATUS=0
+          GODOT_VERSION_OUTPUT="$(godot --version 2>&1)" || GODOT_VERSION_STATUS=$?
+          printf '%s\n' "$GODOT_VERSION_OUTPUT"
+          echo "Godot version command exit code: $GODOT_VERSION_STATUS (Godot 3 headless may return 255 after printing the version)"
+          grep -q '^3\.5\.3' <<< "$GODOT_VERSION_OUTPUT"
 
           curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 "$GODOT_RELEASE/Godot_v3.5.3-stable_export_templates.tpz" --output /tmp/templates.tpz
           test -s /tmp/templates.tpz
