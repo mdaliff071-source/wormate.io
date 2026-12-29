@@ -244,7 +244,7 @@ func _draw_hud(size):
 	if joystick_active:
 		jc = joystick_center
 	draw_circle(jc, joystick_radius, Color(0.12, 0.45, 0.58, 0.34))
-	draw_circle(jc, joystick_radius, Color(0.35, 0.85, 0.95, 0.72), false, 3.0)
+	draw_arc(jc, joystick_radius, 0.0, TAU, 32, Color(0.35, 0.85, 0.95, 0.72), 3.0, true)
 	draw_circle(jc + joystick_vector * 35.0, 23.0, Color(0.55, 0.90, 1.0, 0.85))
 	draw_rect(Rect2(size.x - 118, size.y - 112, 96, 86), Color(0.1, 0.65, 0.9, 0.72))
 	draw_string(get_font(), Vector2(size.x - 100, size.y - 62), "BOOST", Color.white)
