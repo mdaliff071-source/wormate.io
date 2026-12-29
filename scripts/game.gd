@@ -1,8 +1,8 @@
 extends Node2D
 
 const WORLD_SIZE = Vector2(2600, 1800)
-const FOOD_COUNT = 75
-const BOT_COUNT = 3
+const FOOD_COUNT = 65
+const BOT_COUNT = 2
 const MAX_LENGTH = 80
 const MAX_FOODS = 180
 
@@ -16,6 +16,8 @@ var foods = []
 var touch_point = Vector2()
 var touch_active = false
 var joystick_active = false
+var joystick_touch_id = -1
+var boost_touch_id = -1
 var joystick_center = Vector2(100, 500)
 var joystick_vector = Vector2.ZERO
 var joystick_radius = 58.0
@@ -85,24 +87,31 @@ func _process(delta):
 
 func _input(event):
 	if event is InputEventScreenTouch:
+		var tid = event.index
 		if event.pressed:
 			if mode == "menu":
 				_menu_tap(event.position)
 			elif mode == "dead":
 				_reset_player()
 				mode = "game"
-			elif event.position.x < get_viewport_rect().size.x * 0.48 and event.position.y > get_viewport_rect().size.y * 0.48:
+			elif event.position.x < get_viewport_rect().size.x * 0.48 and event.position.y > get_viewport_rect().size.y * 0.48 and joystick_touch_id == -1:
+				joystick_touch_id = tid
 				joystick_active = true
 				joystick_center = event.position
 				joystick_vector = Vector2.ZERO
-			elif event.position.x > get_viewport_rect().size.x * 0.70 and event.position.y > get_viewport_rect().size.y * 0.58:
+			elif event.position.x > get_viewport_rect().size.x * 0.70 and event.position.y > get_viewport_rect().size.y * 0.58 and boost_touch_id == -1:
+				boost_touch_id = tid
 				boost = true
 		else:
-			joystick_active = false
-			joystick_vector = Vector2.ZERO
-			boost = false
+			if tid == joystick_touch_id:
+				joystick_touch_id = -1
+				joystick_active = false
+				joystick_vector = Vector2.ZERO
+			if tid == boost_touch_id:
+				boost_touch_id = -1
+				boost = false
 	elif event is InputEventScreenDrag:
-		if joystick_active:
+		if event.index == joystick_touch_id:
 			joystick_vector = (event.position - joystick_center).clamped(joystick_radius) / joystick_radius
 	elif event is InputEventMouseButton:
 		if event.pressed:
@@ -111,11 +120,14 @@ func _input(event):
 			elif mode == "dead":
 				_reset_player()
 				mode = "game"
+			elif event.position.x > get_viewport_rect().size.x * 0.70 and event.position.y > get_viewport_rect().size.y * 0.58:
+				boost = true
 			else:
+				joystick_touch_id = 0
 				joystick_active = true
 				joystick_center = event.position
-				joystick_vector = Vector2.ZERO
 		else:
+			joystick_touch_id = -1
 			joystick_active = false
 			joystick_vector = Vector2.ZERO
 			boost = false
@@ -145,7 +157,7 @@ func _update_worm(w, delta, is_player):
 			w.angle += rng.randf_range(-0.75, 0.75)
 		target_angle = w.angle
 	var diff = wrapf(target_angle - w.angle, -PI, PI)
-	w.angle += clamp(diff, -delta * 2.7, delta * 2.7)
+	w.angle += clamp(diff, -delta * 4.4, delta * 4.4)
 	var speed = w.speed if is_player else 145.0
 	if is_player and boost:
 		speed *= 1.45
@@ -197,14 +209,14 @@ func _draw_menu(size):
 func _draw_world():
 	# Arena floor and outer space.
 	draw_rect(Rect2(Vector2(-600, -600), WORLD_SIZE + Vector2(1200, 1200)), Color("#081522"))
-	for i in range(24):
+	for i in range(12):
 		var sx = fmod(i * 173.0 + i * 19.0, WORLD_SIZE.x + 900.0) - 450.0
 		var sy = fmod(i * 97.0 + i * 43.0, WORLD_SIZE.y + 900.0) - 450.0
 		draw_circle(Vector2(sx, sy), 1.5, Color(0.42, 0.72, 0.9, 0.22))
 	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#102b40"))
-	for x in range(0, int(WORLD_SIZE.x), 120):
+	for x in range(0, int(WORLD_SIZE.x), 160):
 		draw_line(Vector2(x, 0), Vector2(x, WORLD_SIZE.y), Color(0.25, 0.62, 0.78, 0.10), 1)
-	for y in range(0, int(WORLD_SIZE.y), 120):
+	for y in range(0, int(WORLD_SIZE.y), 160):
 		draw_line(Vector2(0, y), Vector2(WORLD_SIZE.x, y), Color(0.25, 0.62, 0.78, 0.10), 1)
 	draw_rect(Rect2(Vector2(-10, -10), WORLD_SIZE + Vector2(20, 20)), Color("#19d9c0"), false, 18)
 	draw_rect(Rect2(Vector2(8, 8), WORLD_SIZE - Vector2(16, 16)), Color(0.12, 0.55, 0.67, 0.45), false, 2)
@@ -243,11 +255,15 @@ func _draw_hud(size):
 	var jc = Vector2(94, size.y - 112)
 	if joystick_active:
 		jc = joystick_center
-	draw_circle(jc, joystick_radius, Color(0.12, 0.45, 0.58, 0.34))
+	draw_circle(jc, joystick_radius, Color(0.12, 0.45, 0.58, 0.30))
 	draw_arc(jc, joystick_radius, 0.0, TAU, 32, Color(0.35, 0.85, 0.95, 0.72), 3.0, true)
-	draw_circle(jc + joystick_vector * 35.0, 23.0, Color(0.55, 0.90, 1.0, 0.85))
-	draw_rect(Rect2(size.x - 118, size.y - 112, 96, 86), Color(0.1, 0.65, 0.9, 0.72))
-	draw_string(get_font(), Vector2(size.x - 100, size.y - 62), "BOOST", Color.white)
+	draw_circle(jc + joystick_vector * 35.0, 23.0, Color(0.55, 0.90, 1.0, 0.88))
+	# Circular touch-control button, not a rectangular panel.
+	var bc = Vector2(size.x - 76, size.y - 112)
+	draw_circle(bc, 48.0, Color(0.05, 0.38, 0.62, 0.38))
+	draw_arc(bc, 48.0, 0.0, TAU, 36, Color(0.35, 0.82, 1.0, 0.9), 4.0, true)
+	draw_circle(bc, 35.0, Color(0.10, 0.62, 0.88, 0.78) if boost else Color(0.12, 0.42, 0.62, 0.72))
+	draw_string(get_font(), Vector2(bc.x - 28, bc.y + 5), "BOOST", Color.white)
 	draw_string(get_font(), Vector2(18, size.y - 22), "JOYSTICK: MOVE", Color("#d8f4ff"))
 
 func get_font():
@@ -292,9 +308,12 @@ func _head_hits_body(mover, target):
 	return false
 
 func _drop_worm_food(w):
-	var count = min(w.body.size(), 45)
-	for i in range(0, count, 2):
-		_spawn_food(w.body[i])
+	# Reserve room first so death drops are not silently rejected at the food cap.
+	var count = int(ceil(min(w.body.size(), 60) / 2.0))
+	while foods.size() + count > MAX_FOODS and foods.size() > 0:
+		foods.remove(0)
+	for i in range(0, min(w.body.size(), 60), 2):
+		foods.append({"pos": w.body[i], "color": w.color.lightened(0.12), "size": 10.0, "art": 0})
 
 func _spawn_bot():
 	var p = Vector2(rng.randf_range(250, WORLD_SIZE.x - 250), rng.randf_range(250, WORLD_SIZE.y - 250))
