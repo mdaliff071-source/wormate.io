@@ -92,12 +92,8 @@ export class GameRoom {
     }
 
     const sockets = this.state.getWebSockets();
-    const joined = sockets.filter(socket => {
-      const meta = socket.deserializeAttachment() || {};
-      return meta.joined;
-    }).length;
     const config = await this.state.storage.get("config") || { ...DEFAULT_CONFIG };
-    if (joined >= config.maxPlayers) {
+    if (sockets.length >= config.maxPlayers) {
       return Response.json({ error: "Room is full", maxPlayers: config.maxPlayers }, { status: 409 });
     }
     const pair = new WebSocketPair();
