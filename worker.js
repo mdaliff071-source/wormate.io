@@ -112,7 +112,7 @@ export class GameRoom {
   }
 
   parseRoomScript(code) {
-    const command = /room\.set\(\s*("(?:[a-zA-Z]+)")\s*,\s*(true|false|null|-?(?:\d+(?:\.\d*)?|\.\d+)|"(?:[^"\\\\]|\\\\.)*")\s*\)\s*;?/gy;
+    const command = /room\.set\(\s*("(?:[a-zA-Z]+)")\s*,\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*\)\s*;?/gy;
     let cursor = 0;
     const values = {};
     const applied = [];
