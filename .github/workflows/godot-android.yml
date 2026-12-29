@@ -95,13 +95,25 @@ jobs:
           EOF
 
       - name: Import and validate Godot project
+        shell: bash
         run: |
-          godot --path "$GITHUB_WORKSPACE" --editor --quit
+          set -euo pipefail
+          godot --path "$GITHUB_WORKSPACE" --editor --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/godot-import.log; then
+            echo "Godot project validation reported errors."
+            exit 1
+          fi
 
       - name: Export ARMv7 APK
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/Builds/Android"
-          godot --path "$GITHUB_WORKSPACE" --export-debug "Android" "$GITHUB_WORKSPACE/Builds/Android/wormate.io.apk"
+          godot --path "$GITHUB_WORKSPACE" --export-debug "Android" "$GITHUB_WORKSPACE/Builds/Android/wormate.io.apk" 2>&1 | tee /tmp/godot-export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/godot-export.log; then
+            echo "Godot Android export reported errors."
+            exit 1
+          fi
           test -s "$GITHUB_WORKSPACE/Builds/Android/wormate.io.apk"
 
       - name: Verify APK architecture and package
