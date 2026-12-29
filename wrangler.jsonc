@@ -6,7 +6,6 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "include": ["index.html", "style.css", "game.js"]
   },
   "durable_objects": {
     "bindings": [
