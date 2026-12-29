@@ -81,7 +81,7 @@ func _reset_player():
 	powerups.clear()
 	for i in range(FOOD_COUNT):
 		foods.append({"pos": Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45)), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 12), "art": rng.randi_range(0, 11)})
-	for i in range(3):
+	for i in range(7):
 		_spawn_powerup()
 	camera_pos = player.pos
 
@@ -222,7 +222,9 @@ func _send_player_state():
 
 func _handle_network_packet(packet):
 	var kind = str(packet.get("type", ""))
-	if kind == "roster":
+	if kind == "connected":
+		_apply_room_config(packet.get("config", {}))
+	elif kind == "roster":
 		for entry in packet.get("players", []):
 			remote_players[str(entry.get("id", ""))] = entry
 	elif kind == "player_joined":
@@ -259,7 +261,8 @@ func _update_worm(w, delta, is_player):
 	w.angle += clamp(diff, -delta * 7.2, delta * 7.2)
 	var speed = w.speed if is_player else 145.0
 	if is_player and boost:
-		speed *= room_boost_multiplier * boost_multiplier
+		# Normal boost is 1.5x; collected powerups set exact 2x, 5x or 10x.
+		speed *= max(1.5, boost_multiplier)
 	w.pos += Vector2(cos(w.angle), sin(w.angle)) * speed * delta
 	w.pos.x = clamp(w.pos.x, 30, world_size.x - 30)
 	w.pos.y = clamp(w.pos.y, 30, world_size.y - 30)
@@ -427,11 +430,13 @@ func _check_collisions():
 		_drop_worm_food(player)
 
 func _head_hits_body(mover, target):
-	if target.body.size() < 7:
+	if target.body.size() < 12:
 		return false
-	var first_segment = 5 if mover == target else 1
+	# Ignore the head and its immediately-following segments. They are
+	# adjacent by design and must never trigger self-collision.
+	var first_segment = 9 if mover == target else 2
 	for j in range(first_segment, target.body.size()):
-		if mover.pos.distance_squared_to(target.body[j]) < 625.0:
+		if mover.pos.distance_squared_to(target.body[j]) < 324.0:
 			return true
 	return false
 
