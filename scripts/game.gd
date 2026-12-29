@@ -2,8 +2,6 @@ extends Node2D
 
 const WORLD_SIZE = Vector2(2600, 1800)
 const FOOD_COUNT = 65
-const BOT_COUNT = 2
-const MAX_LENGTH = 80
 const MAX_FOODS = 180
 
 var rng = RandomNumberGenerator.new()
@@ -11,7 +9,10 @@ var mode = "menu"
 var skin_index = 0
 var skins = [Color("#25df7b"), Color("#27a4ff"), Color("#ff8a28"), Color("#d85bff"), Color("#ffd23f"), Color("#26d7d1")]
 var player = {}
-var bots = []
+var powerups = []
+var food_eaten = 0
+var boost_multiplier = 1.0
+var boost_time_left = 0.0
 var foods = []
 var touch_point = Vector2()
 var touch_active = false
@@ -62,26 +63,27 @@ func _reset_player():
 	for i in range(14):
 		player.body.append(player.pos + Vector2(-i * 12.0, 0))
 	score = 0
-	bots.clear()
-	for i in range(BOT_COUNT):
-		var p = Vector2(rng.randf_range(250, WORLD_SIZE.x - 250), rng.randf_range(250, WORLD_SIZE.y - 250))
-		var body = []
-		for j in range(16):
-			body.append(p + Vector2(-j * 12, 0))
-		bots.append({"pos": p, "angle": rng.randf_range(-PI, PI), "body": body, "color": skins[(i + 1) % skins.size()], "turn": 0.0})
+ 	food_eaten = 0
+	boost_multiplier = 1.0
+	boost_time_left = 0.0
 	foods.clear()
+	powerups.clear()
 	for i in range(FOOD_COUNT):
 		foods.append({"pos": Vector2(rng.randf_range(45, WORLD_SIZE.x - 45), rng.randf_range(45, WORLD_SIZE.y - 45)), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 12), "art": rng.randi_range(0, 11)})
+	for i in range(3):
+		_spawn_powerup()
 	camera_pos = player.pos
 
 func _process(delta):
 	world_time += delta
 	if mode == "game":
 		_update_worm(player, delta, true)
-		for i in range(bots.size() - 1, -1, -1):
-			_update_worm(bots[i], delta, false)
+		if boost_time_left > 0.0:
+			boost_time_left = max(0.0, boost_time_left - delta)
+			if boost_time_left == 0.0:
+				boost_multiplier = 1.0
 		_collect_food()
-		_check_collisions()
+		_collect_powerups()
 		camera_pos = camera_pos.linear_interpolate(player.pos, min(1.0, delta * 5.0))
 	update()
 
@@ -148,25 +150,19 @@ func _menu_tap(p):
 
 func _update_worm(w, delta, is_player):
 	var target_angle = w.angle
-	if is_player:
-		if joystick_vector.length() > 0.18:
-			target_angle = joystick_vector.angle()
-	else:
-		w.turn += delta
-		if rng.randf() < delta * 0.8:
-			w.angle += rng.randf_range(-0.75, 0.75)
-		target_angle = w.angle
+	if joystick_vector.length() > 0.08:
+		target_angle = joystick_vector.angle()
 	var diff = wrapf(target_angle - w.angle, -PI, PI)
-	w.angle += clamp(diff, -delta * 4.4, delta * 4.4)
+	w.angle += clamp(diff, -delta * 7.2, delta * 7.2)
 	var speed = w.speed if is_player else 145.0
 	if is_player and boost:
-		speed *= 1.45
+		speed *= 1.45 * boost_multiplier
 	w.pos += Vector2(cos(w.angle), sin(w.angle)) * speed * delta
 	w.pos.x = clamp(w.pos.x, 30, WORLD_SIZE.x - 30)
 	w.pos.y = clamp(w.pos.y, 30, WORLD_SIZE.y - 30)
 	if w.body.empty() or w.body[0].distance_to(w.pos) >= 12.0:
 		w.body.push_front(w.pos)
-	var wanted = clamp(int(w.length) + 2, 12, MAX_LENGTH + 2)
+	var wanted = max(12, int(w.length) + 2)
 	while w.body.size() > wanted:
 		w.body.pop_back()
 
@@ -174,10 +170,27 @@ func _collect_food():
 	for i in range(foods.size() - 1, -1, -1):
 		if player.pos.distance_to(foods[i].pos) < 34:
 			foods.remove(i)
-			player.length = min(MAX_LENGTH, player.length + 1)
+			food_eaten += 1
+			if food_eaten >= 100:
+				food_eaten -= 100
+				player.length += 1
 			score += 10
 			var p = Vector2(rng.randf_range(45, WORLD_SIZE.x - 45), rng.randf_range(45, WORLD_SIZE.y - 45))
 			_spawn_food(p)
+
+
+func _spawn_powerup():
+	var kinds = [2.0, 5.0, 10.0]
+	var multiplier = kinds[rng.randi_range(0, kinds.size() - 1)]
+	powerups.append({"pos": Vector2(rng.randf_range(100, WORLD_SIZE.x - 100), rng.randf_range(100, WORLD_SIZE.y - 100)), "multiplier": multiplier})
+
+func _collect_powerups():
+	for i in range(powerups.size() - 1, -1, -1):
+		if player.pos.distance_to(powerups[i].pos) < 42.0:
+			boost_multiplier = powerups[i].multiplier
+			boost_time_left = 12.0
+			powerups.remove(i)
+			_spawn_powerup()
 
 func _draw():
 	var screen = get_viewport_rect().size
@@ -223,8 +236,15 @@ func _draw_world():
 	for f in foods:
 		draw_circle(f.pos, f.size, f.color)
 		draw_circle(f.pos + Vector2(-2, -2), f.size * 0.30, Color(1, 1, 1, 0.85))
-	for bot in bots:
-		_draw_worm(bot)
+	for powerup in powerups:
+		var pc = Color("#ffd447")
+		if powerup.multiplier == 5.0:
+			pc = Color("#ff8b35")
+		elif powerup.multiplier == 10.0:
+			pc = Color("#ff4f75")
+		draw_circle(powerup.pos, 19.0, pc.darkened(0.25))
+		draw_circle(powerup.pos, 15.0, pc)
+		draw_string(get_font(), powerup.pos + Vector2(-12, 5), "x" + str(int(powerup.multiplier)), Color("#17202a"))
 	_draw_worm(player)
 
 func _draw_worm(w):
@@ -251,7 +271,7 @@ func _draw_worm(w):
 func _draw_hud(size):
 	draw_rect(Rect2(12, 12, 250, 48), Color(0.01, 0.06, 0.10, 0.72))
 	draw_rect(Rect2(12, 12, 250, 48), Color(0.16, 0.85, 0.78, 0.7), false, 2)
-	draw_string(get_font(), Vector2(26, 43), "SCORE " + str(score) + "  LENGTH " + str(player.length), Color.white)
+	draw_string(get_font(), Vector2(26, 43), "SCORE " + str(score) + "  LENGTH " + str(player.length) + "  FOOD " + str(food_eaten) + "/100  BOOST x" + str(int(boost_multiplier)), Color.white)
 	var jc = Vector2(94, size.y - 112)
 	if joystick_active:
 		jc = joystick_center
@@ -275,29 +295,7 @@ func _spawn_food(p):
 	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 11), "art": 0})
 
 func _check_collisions():
-	# Player head checks every segment of every bot, including the tail.
-	for bot in bots:
-		if _head_hits_body(player, bot):
-			death_reason = "Head hit worm body"
-			_drop_worm_food(player)
-			mode = "dead"
-			boost = false
-			joystick_active = false
-			joystick_vector = Vector2.ZERO
-			return
-	# Bot heads also check the player's complete body and other bots.
-	for i in range(bots.size() - 1, -1, -1):
-		var bot = bots[i]
-		var died = _head_hits_body(bot, player)
-		if not died:
-			for j in range(bots.size()):
-				if i != j and _head_hits_body(bot, bots[j]):
-					died = true
-					break
-		if died:
-			_drop_worm_food(bot)
-			bots.remove(i)
-			_spawn_bot()
+	pass
 
 func _head_hits_body(mover, target):
 	if target.body.size() < 2:
@@ -315,9 +313,3 @@ func _drop_worm_food(w):
 	for i in range(0, min(w.body.size(), 60), 2):
 		foods.append({"pos": w.body[i], "color": w.color.lightened(0.12), "size": 10.0, "art": 0})
 
-func _spawn_bot():
-	var p = Vector2(rng.randf_range(250, WORLD_SIZE.x - 250), rng.randf_range(250, WORLD_SIZE.y - 250))
-	var body = []
-	for j in range(16):
-		body.append(p + Vector2(-j * 12, 0))
-	bots.append({"pos": p, "angle": rng.randf_range(-PI, PI), "body": body, "color": skins[rng.randi_range(0, skins.size() - 1)], "turn": 0.0})
