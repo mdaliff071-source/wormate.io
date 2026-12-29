@@ -63,7 +63,7 @@ func _reset_player():
 	for i in range(14):
 		player.body.append(player.pos + Vector2(-i * 12.0, 0))
 	score = 0
- 	food_eaten = 0
+	food_eaten = 0
 	boost_multiplier = 1.0
 	boost_time_left = 0.0
 	foods.clear()
