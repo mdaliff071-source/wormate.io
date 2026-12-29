@@ -1,8 +1,10 @@
 extends Node2D
 
 const WORLD_SIZE = Vector2(2600, 1800)
-const FOOD_COUNT = 170
-const BOT_COUNT = 5
+const FOOD_COUNT = 110
+const BOT_COUNT = 4
+const MAX_LENGTH = 80
+const MAX_FOODS = 260
 
 var rng = RandomNumberGenerator.new()
 var mode = "menu"
@@ -20,6 +22,7 @@ var score = 0
 var font = null
 var sheet = null
 var food_textures = []
+var death_reason = ""
 
 func _ready():
 	rng.randomize()
@@ -49,15 +52,15 @@ func _load_art():
 				food_textures.append(atlas)
 
 func _reset_player():
-	player = {"pos": WORLD_SIZE * 0.5, "angle": 0.0, "speed": 205.0, "body": [], "color": skins[skin_index], "length": 12}
-	for i in range(24):
-		player.body.append(player.pos + Vector2(-i * 13.0, 0))
+	player = {"pos": WORLD_SIZE * 0.5, "angle": 0.0, "speed": 205.0, "body": [], "color": skins[skin_index], "length": 14}
+	for i in range(14):
+		player.body.append(player.pos + Vector2(-i * 12.0, 0))
 	score = 0
 	bots.clear()
 	for i in range(BOT_COUNT):
 		var p = Vector2(rng.randf_range(250, WORLD_SIZE.x - 250), rng.randf_range(250, WORLD_SIZE.y - 250))
 		var body = []
-		for j in range(15):
+		for j in range(16):
 			body.append(p + Vector2(-j * 12, 0))
 		bots.append({"pos": p, "angle": rng.randf_range(-PI, PI), "body": body, "color": skins[(i + 1) % skins.size()], "turn": 0.0})
 	foods.clear()
@@ -69,9 +72,10 @@ func _process(delta):
 	world_time += delta
 	if mode == "game":
 		_update_worm(player, delta, true)
-		for bot in bots:
-			_update_worm(bot, delta, false)
+		for i in range(bots.size() - 1, -1, -1):
+			_update_worm(bots[i], delta, false)
 		_collect_food()
+		_check_collisions()
 		camera_pos = camera_pos.linear_interpolate(player.pos, min(1.0, delta * 5.0))
 	update()
 
@@ -82,6 +86,9 @@ func _input(event):
 			touch_point = event.position
 			if mode == "menu":
 				_menu_tap(event.position)
+			elif mode == "dead":
+				_reset_player()
+				mode = "game"
 			elif event.position.x > get_viewport_rect().size.x * 0.78 and event.position.y > get_viewport_rect().size.y * 0.62:
 				boost = true
 		else:
@@ -129,31 +136,35 @@ func _update_worm(w, delta, is_player):
 	w.pos += Vector2(cos(w.angle), sin(w.angle)) * speed * delta
 	w.pos.x = clamp(w.pos.x, 30, WORLD_SIZE.x - 30)
 	w.pos.y = clamp(w.pos.y, 30, WORLD_SIZE.y - 30)
-	w.body.push_front(w.pos)
-	var spacing = 12.0
-	while w.body.size() > 2 and w.body[1].distance_to(w.body[0]) < spacing:
-		w.body.remove(1)
-	while w.body.size() > w.length + 14:
+	if w.body.empty() or w.body[0].distance_to(w.pos) >= 12.0:
+		w.body.push_front(w.pos)
+	var wanted = clamp(int(w.length) + 2, 12, MAX_LENGTH + 2)
+	while w.body.size() > wanted:
 		w.body.pop_back()
 
 func _collect_food():
 	for i in range(foods.size() - 1, -1, -1):
 		if player.pos.distance_to(foods[i].pos) < 34:
 			foods.remove(i)
-			player.length += 1
+			player.length = min(MAX_LENGTH, player.length + 1)
 			score += 10
 			var p = Vector2(rng.randf_range(45, WORLD_SIZE.x - 45), rng.randf_range(45, WORLD_SIZE.y - 45))
-			foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 12), "art": rng.randi_range(0, 11)})
+			_spawn_food(p)
 
 func _draw():
 	var screen = get_viewport_rect().size
 	if mode == "menu":
 		_draw_menu(screen)
 	else:
+		draw_rect(Rect2(Vector2.ZERO, screen), Color("#07111e"))
 		draw_set_transform(screen * 0.5 - camera_pos, 0, Vector2.ONE)
 		_draw_world()
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		_draw_hud(screen)
+		if mode == "dead":
+			draw_rect(Rect2(Vector2.ZERO, screen), Color(0.01, 0.03, 0.06, 0.72))
+			draw_string(get_font(), Vector2(screen.x * 0.5 - 75, screen.y * 0.46), "WORM LOST", Color("#ff6677"))
+			draw_string(get_font(), Vector2(screen.x * 0.5 - 105, screen.y * 0.55), "Tap to respawn", Color.white)
 
 func _draw_menu(size):
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#102331"))
@@ -168,42 +179,96 @@ func _draw_menu(size):
 	draw_string(get_font(), Vector2(size.x * 0.5 - 43, size.y * 0.70 + 40), "PLAY", Color("#ffffff"))
 
 func _draw_world():
-	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#102b35"))
-	for x in range(0, int(WORLD_SIZE.x), 100):
-		draw_line(Vector2(x, 0), Vector2(x, WORLD_SIZE.y), Color(0.25, 0.5, 0.55, 0.13), 1)
-	for y in range(0, int(WORLD_SIZE.y), 100):
-		draw_line(Vector2(0, y), Vector2(WORLD_SIZE.x, y), Color(0.25, 0.5, 0.55, 0.13), 1)
-	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#4ee0c0"), false, 8)
+	# Arena floor and outer space.
+	draw_rect(Rect2(Vector2(-600, -600), WORLD_SIZE + Vector2(1200, 1200)), Color("#081522"))
+	for i in range(70):
+		var sx = fmod(i * 173.0 + i * 19.0, WORLD_SIZE.x + 900.0) - 450.0
+		var sy = fmod(i * 97.0 + i * 43.0, WORLD_SIZE.y + 900.0) - 450.0
+		draw_circle(Vector2(sx, sy), 1.5, Color(0.42, 0.72, 0.9, 0.22))
+	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#102b40"))
+	for x in range(0, int(WORLD_SIZE.x), 80):
+		draw_line(Vector2(x, 0), Vector2(x, WORLD_SIZE.y), Color(0.25, 0.62, 0.78, 0.10), 1)
+	for y in range(0, int(WORLD_SIZE.y), 80):
+		draw_line(Vector2(0, y), Vector2(WORLD_SIZE.x, y), Color(0.25, 0.62, 0.78, 0.10), 1)
+	draw_rect(Rect2(Vector2(-10, -10), WORLD_SIZE + Vector2(20, 20)), Color("#19d9c0"), false, 18)
+	draw_rect(Rect2(Vector2(8, 8), WORLD_SIZE - Vector2(16, 16)), Color(0.12, 0.55, 0.67, 0.45), false, 2)
 	for f in foods:
-		draw_circle(f.pos, f.size + 4, Color(f.color.r, f.color.g, f.color.b, 0.18))
+		draw_circle(f.pos, f.size + 5, Color(f.color.r, f.color.g, f.color.b, 0.13))
 		draw_circle(f.pos, f.size, f.color)
-		draw_circle(f.pos + Vector2(-2, -2), f.size * 0.32, Color(1, 1, 1, 0.8))
+		draw_circle(f.pos + Vector2(-2, -2), f.size * 0.30, Color(1, 1, 1, 0.85))
 	for bot in bots:
 		_draw_worm(bot)
 	_draw_worm(player)
 
 func _draw_worm(w):
-	for i in range(w.body.size() - 1, -1, -1):
-		var p = w.body[i]
-		var radius = 18.0 if i == 0 else 15.0
-		draw_circle(p + Vector2(2, 4), radius + 2, Color(0, 0, 0, 0.20))
-		draw_circle(p, radius, w.color.darkened(min(0.32, i * 0.006)))
+	if w.body.size() < 2:
+		return
+	var pts = PoolVector2Array()
+	for p in w.body:
+		pts.append(p + Vector2(2, 4))
+	draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.26), 34.0, true)
+	var body_points = PoolVector2Array(w.body)
+	draw_polyline(body_points, w.color.darkened(0.22), 31.0, true)
+	draw_polyline(body_points, w.color, 25.0, true)
+	draw_polyline(body_points, w.color.lightened(0.24), 5.0, true)
 	var head = w.body[0]
 	var forward = Vector2(cos(w.angle), sin(w.angle))
 	var side = Vector2(-forward.y, forward.x)
-	var points = PoolVector2Array([head + forward * 24, head + forward * 7 + side * 19, head - forward * 15 + side * 15, head - forward * 19 - side * 15, head + forward * 7 - side * 19])
-	draw_colored_polygon(points, w.color.lightened(0.10))
-	draw_circle(head + forward * 9 + side * 7, 4, Color.white)
-	draw_circle(head + forward * 9 - side * 7, 4, Color.white)
-	draw_circle(head + forward * 11 + side * 7, 2, Color("#14232c"))
-	draw_circle(head + forward * 11 - side * 7, 2, Color("#14232c"))
+	var points = PoolVector2Array([head + forward * 23, head + forward * 9 + side * 18, head - forward * 15 + side * 16, head - forward * 19 - side * 16, head + forward * 9 - side * 18])
+	draw_colored_polygon(points, w.color.lightened(0.16))
+	draw_polyline(PoolVector2Array([points[0], points[1], points[2], points[3], points[4], points[0]]), w.color.darkened(0.30), 2.0, true)
+	draw_circle(head + forward * 9 + side * 7, 4.5, Color.white)
+	draw_circle(head + forward * 9 - side * 7, 4.5, Color.white)
+	draw_circle(head + forward * 11 + side * 7, 2.2, Color("#14232c"))
+	draw_circle(head + forward * 11 - side * 7, 2.2, Color("#14232c"))
 
 func _draw_hud(size):
-	draw_rect(Rect2(12, 12, 190, 44), Color(0, 0, 0, 0.42))
-	draw_string(get_font(), Vector2(24, 42), "SCORE  " + str(score), Color.white)
+	draw_rect(Rect2(12, 12, 250, 48), Color(0.01, 0.06, 0.10, 0.72))
+	draw_rect(Rect2(12, 12, 250, 48), Color(0.16, 0.85, 0.78, 0.7), false, 2)
+	draw_string(get_font(), Vector2(26, 43), "SCORE " + str(score) + "  LENGTH " + str(player.length), Color.white)
 	draw_rect(Rect2(size.x - 115, size.y - 100, 96, 78), Color(0.1, 0.65, 0.9, 0.7))
 	draw_string(get_font(), Vector2(size.x - 97, size.y - 54), "BOOST", Color.white)
 	draw_string(get_font(), Vector2(18, size.y - 22), "Drag to steer", Color("#d8f4ff"))
 
 func get_font():
 	return font
+
+func _spawn_food(p):
+	if foods.size() >= MAX_FOODS:
+		return
+	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 11), "art": 0})
+
+func _check_collisions():
+	for i in range(bots.size() - 1, -1, -1):
+		var bot = bots[i]
+		if _hits_other_body(bot, player):
+			_drop_worm_food(bot)
+			bots.remove(i)
+			_spawn_bot()
+	for bot in bots:
+		if _hits_other_body(player, bot):
+			death_reason = "Hit another worm"
+			_drop_worm_food(player)
+			mode = "dead"
+			boost = false
+			return
+
+func _hits_other_body(mover, target):
+	if target.body.size() < 8:
+		return false
+	for j in range(6, target.body.size(), 2):
+		if mover.pos.distance_to(target.body[j]) < 25.0:
+			return true
+	return false
+
+func _drop_worm_food(w):
+	var count = min(w.body.size(), 45)
+	for i in range(0, count, 2):
+		_spawn_food(w.body[i])
+
+func _spawn_bot():
+	var p = Vector2(rng.randf_range(250, WORLD_SIZE.x - 250), rng.randf_range(250, WORLD_SIZE.y - 250))
+	var body = []
+	for j in range(16):
+		body.append(p + Vector2(-j * 12, 0))
+	bots.append({"pos": p, "angle": rng.randf_range(-PI, PI), "body": body, "color": skins[rng.randi_range(0, skins.size() - 1)], "turn": 0.0})
