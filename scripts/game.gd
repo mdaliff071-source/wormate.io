@@ -78,12 +78,14 @@ func _process(delta):
 	world_time += delta
 	if mode == "game":
 		_update_worm(player, delta, true)
-		if boost_time_left > 0.0:
-			boost_time_left = max(0.0, boost_time_left - delta)
-			if boost_time_left == 0.0:
-				boost_multiplier = 1.0
-		_collect_food()
-		_collect_powerups()
+		_check_collisions()
+		if mode == "game":
+			if boost_time_left > 0.0:
+				boost_time_left = max(0.0, boost_time_left - delta)
+				if boost_time_left == 0.0:
+					boost_multiplier = 1.0
+			_collect_food()
+			_collect_powerups()
 		camera_pos = camera_pos.linear_interpolate(player.pos, min(1.0, delta * 5.0))
 	update()
 
@@ -295,12 +297,20 @@ func _spawn_food(p):
 	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 11), "art": 0})
 
 func _check_collisions():
-	pass
+	if _head_hits_body(player, player):
+		mode = "dead"
+		boost = false
+		joystick_active = false
+		joystick_touch_id = -1
+		boost_touch_id = -1
+		death_reason = "You ran into your own body"
+		_drop_worm_food(player)
 
 func _head_hits_body(mover, target):
-	if target.body.size() < 2:
+	if target.body.size() < 7:
 		return false
-	for j in range(1, target.body.size()):
+	var first_segment = 5 if mover == target else 1
+	for j in range(first_segment, target.body.size()):
 		if mover.pos.distance_squared_to(target.body[j]) < 625.0:
 			return true
 	return false
