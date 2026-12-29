@@ -39,7 +39,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses
+          yes | sdkmanager --licenses 2>&1 | tee /tmp/sdk-licenses.log || true
+          grep -q "All SDK package licenses accepted" /tmp/sdk-licenses.log
           sdkmanager --install "platform-tools" "platforms;android-30" "build-tools;30.0.3"
 
       - name: Install Godot 3.5.3 editor and export templates
