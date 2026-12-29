@@ -1,0 +1,22 @@
+{
+  "name": "wormate-io-game",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-29",
+  "workers_dev": true,
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "include": ["index.html", "style.css", "game.js"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "GAME_ROOMS", "class_name": "GameRoom" }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["GameRoom"]
+    }
+  ]
+}
