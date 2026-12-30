@@ -1,11 +1,11 @@
 extends Node2D
 
-var world_size = Vector2(4200, 3000)
+var world_size = Vector2(12000, 9000)
 var room_boost_multiplier = 1.45
 var room_food_rate = 1.0
 var room_config = {}
-const FOOD_COUNT = 65
-const MAX_FOODS = 180
+const FOOD_COUNT = 650
+const MAX_FOODS = 1800
 
 var rng = RandomNumberGenerator.new()
 var mode = "menu"
@@ -267,8 +267,8 @@ func _handle_network_packet(packet):
 func _apply_room_config(config):
 	room_config = config.duplicate(true)
 	world_size = Vector2(
-		clamp(float(config.get("worldWidth", world_size.x)), 500.0, 10000.0),
-		clamp(float(config.get("worldHeight", world_size.y)), 500.0, 10000.0)
+		clamp(float(config.get("worldWidth", world_size.x)), 500.0, 30000.0),
+		clamp(float(config.get("worldHeight", world_size.y)), 500.0, 30000.0)
 	)
 	room_boost_multiplier = clamp(float(config.get("boostMultiplier", room_boost_multiplier)), 1.0, 3.0)
 	room_food_rate = clamp(float(config.get("foodRate", room_food_rate)), 0.1, 10.0)
@@ -421,7 +421,7 @@ func _draw_worm(w):
 
 func _draw_hud(size):
 	# Compact minimap at upper-left: player and currently known remote snakes.
-	_draw_minimap(Vector2(14, 72), Vector2(154, 112))
+	_draw_minimap(Vector2(18, 72), Vector2(190, 190))
 	_draw_leaderboard(size)
 	draw_rect(Rect2(12, 12, 310, 48), Color(0.01, 0.06, 0.10, 0.78))
 	draw_rect(Rect2(12, 12, 310, 48), Color(0.16, 0.85, 0.78, 0.7), false, 2)
@@ -441,19 +441,29 @@ func _draw_hud(size):
 	draw_string(get_font(), Vector2(18, size.y - 22), "JOYSTICK: MOVE  |  " + ws_status, Color("#d8f4ff"))
 
 func _draw_minimap(pos, map_size):
-	draw_rect(Rect2(pos, map_size), Color(0.01, 0.04, 0.08, 0.82))
-	draw_rect(Rect2(pos, map_size), Color(0.25, 0.78, 0.86, 0.85), false, 2.0)
-	var inner = map_size - Vector2(12, 12)
-	var origin = pos + Vector2(6, 6)
-	var self_dot = origin + Vector2(player.pos.x / max(1.0, world_size.x), player.pos.y / max(1.0, world_size.y)) * inner
-	draw_circle(self_dot, 4.5, Color("#48ff9a"))
+	# Circular radar panel with a clipped-to-circle coordinate layout.
+	var radius = min(map_size.x, map_size.y) * 0.5
+	var center = pos + map_size * 0.5
+	draw_circle(center + Vector2(0, 3), radius + 2.0, Color(0.0, 0.0, 0.0, 0.35))
+	draw_circle(center, radius, Color(0.01, 0.04, 0.08, 0.92))
+	draw_circle(center, radius * 0.72, Color(0.10, 0.30, 0.38, 0.28))
+	draw_arc(center, radius, 0.0, TAU, 64, Color(0.25, 0.90, 0.86, 0.95), 3.0, true)
+	draw_arc(center, radius * 0.72, 0.0, TAU, 64, Color(0.25, 0.78, 0.86, 0.38), 1.0, true)
+	draw_line(center + Vector2(-radius * 0.72, 0), center + Vector2(radius * 0.72, 0), Color(0.25, 0.78, 0.86, 0.22), 1.0)
+	draw_line(center + Vector2(0, -radius * 0.72), center + Vector2(0, radius * 0.72), Color(0.25, 0.78, 0.86, 0.22), 1.0)
+	var map_radius = radius - 12.0
+	var self_offset = Vector2((player.pos.x / max(1.0, world_size.x) - 0.5) * 2.0, (player.pos.y / max(1.0, world_size.y) - 0.5) * 2.0) * map_radius
+	if self_offset.length() > map_radius:
+		self_offset = self_offset.normalized() * map_radius
+	draw_circle(center + self_offset, 6.0, Color("#48ff9a"))
+	draw_arc(center + self_offset, 9.0, 0.0, TAU, 24, Color(0.28, 1.0, 0.62, 0.85), 1.5, true)
 	for id in remote_players.keys():
 		var remote = remote_players[id]
-		var rx = clamp(float(remote.get("x", 0.0)) / max(1.0, world_size.x), 0.0, 1.0)
-		var ry = clamp(float(remote.get("y", 0.0)) / max(1.0, world_size.y), 0.0, 1.0)
-		var dot_color = Color(str(remote.get("color", "#36aaff")))
-		draw_circle(origin + Vector2(rx, ry) * inner, 3.5, dot_color)
-	draw_string(get_font(), pos + Vector2(7, 14), "MAP", Color("#d9faff"))
+		var offset = Vector2((float(remote.get("x", 0.0)) / max(1.0, world_size.x) - 0.5) * 2.0, (float(remote.get("y", 0.0)) / max(1.0, world_size.y) - 0.5) * 2.0) * map_radius
+		if offset.length() <= map_radius:
+			var dot_color = Color(str(remote.get("color", "#36aaff")))
+			draw_circle(center + offset, 4.5, dot_color)
+	draw_string(get_font(), center + Vector2(-15, -radius + 20), "MAP", Color("#d9faff"))
 
 func _draw_leaderboard(size):
 	var board_pos = Vector2(size.x - 190, 12)
