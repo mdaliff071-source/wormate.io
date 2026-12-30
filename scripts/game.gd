@@ -38,6 +38,7 @@ var selected_region = "asia"
 var ws = null
 var ws_status = "SERVER NOT DEPLOYED"
 var ws_join_sent = false
+var ws_text_mode_set = false
 var ws_send_timer = 0.0
 var ws_reconnect_timer = 0.0
 const WS_RECONNECT_DELAY = 3.0
@@ -178,6 +179,7 @@ func _connect_network():
 		return
 	ws = WebSocketClient.new()
 	ws_join_sent = false
+	ws_text_mode_set = false
 	ws_send_timer = 0.0
 	ws_reconnect_timer = 0.0
 	var endpoint = SERVER_BASE_URL.rstrip("/") + "/" + selected_region
@@ -194,6 +196,11 @@ func _network_poll(delta):
 	var status = ws.get_connection_status()
 	if status == WebSocketClient.CONNECTION_CONNECTED:
 		ws_reconnect_timer = 0.0
+		var connected_peer = ws.get_peer(1)
+		if connected_peer != null and not ws_text_mode_set:
+			# Cloudflare Worker expects JSON text frames, not binary WebSocket messages.
+			connected_peer.set_write_mode(WebSocketPeer.WRITE_MODE_TEXT)
+			ws_text_mode_set = true
 		if not ws_join_sent:
 			_send_network_packet({"type":"join", "name":"Worm", "color":player.color.to_html(false)})
 			ws_join_sent = true
