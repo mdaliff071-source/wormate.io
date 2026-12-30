@@ -1,6 +1,6 @@
 extends Node2D
 
-var world_size = Vector2(2600, 1800)
+var world_size = Vector2(4200, 3000)
 var room_boost_multiplier = 1.45
 var room_food_rate = 1.0
 var room_config = {}
@@ -15,6 +15,7 @@ var player = {}
 var powerups = []
 var food_eaten = 0
 var boost_multiplier = 1.0
+var score_multiplier = 1
 var boost_time_left = 0.0
 var foods = []
 var touch_point = Vector2()
@@ -79,6 +80,7 @@ func _reset_player():
 	score = 0
 	food_eaten = 0
 	boost_multiplier = 1.0
+	score_multiplier = 1
 	boost_time_left = 0.0
 	foods.clear()
 	powerups.clear()
@@ -99,6 +101,7 @@ func _process(delta):
 				boost_time_left = max(0.0, boost_time_left - delta)
 				if boost_time_left == 0.0:
 					boost_multiplier = 1.0
+					score_multiplier = 1
 			_collect_food()
 			_collect_powerups()
 		camera_pos = camera_pos.linear_interpolate(player.pos, min(1.0, delta * 5.0))
@@ -302,7 +305,7 @@ func _collect_food():
 			if food_eaten >= 100:
 				food_eaten -= 100
 				player.length += 1
-			score += 10
+			score += 10 * score_multiplier
 			var p = Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45))
 			_spawn_food(p)
 			for extra in range(max(0, int(ceil(room_food_rate)) - 1)):
@@ -318,6 +321,7 @@ func _collect_powerups():
 	for i in range(powerups.size() - 1, -1, -1):
 		if player.pos.distance_to(powerups[i].pos) < 42.0:
 			boost_multiplier = powerups[i].multiplier
+			score_multiplier = int(powerups[i].multiplier)
 			boost_time_left = 12.0
 			powerups.remove(i)
 			_spawn_powerup()
@@ -416,9 +420,62 @@ func _draw_worm(w):
 	draw_circle(head + forward * 11 - side * 7, 2.2, Color("#14232c"))
 
 func _draw_hud(size):
-	draw_rect(Rect2(12, 12, 250, 48), Color(0.01, 0.06, 0.10, 0.72))
-	draw_rect(Rect2(12, 12, 250, 48), Color(0.16, 0.85, 0.78, 0.7), false, 2)
-	draw_string(get_font(), Vector2(26, 43), "SCORE " + str(score) + "  LENGTH " + str(player.length) + "  FOOD " + str(food_eaten) + "/100  BOOST x" + str(int(boost_multiplier)), Color.white)
+	# Compact minimap at upper-left: player and currently known remote snakes.
+	_draw_minimap(Vector2(14, 72), Vector2(154, 112))
+	_draw_leaderboard(size)
+	draw_rect(Rect2(12, 12, 310, 48), Color(0.01, 0.06, 0.10, 0.78))
+	draw_rect(Rect2(12, 12, 310, 48), Color(0.16, 0.85, 0.78, 0.7), false, 2)
+	draw_string(get_font(), Vector2(24, 32), "SCORE " + str(score) + "  +" + str(10 * score_multiplier) + " / FOOD", Color.white)
+	draw_string(get_font(), Vector2(24, 51), "LENGTH " + str(player.length) + "   SCORE MULTI x" + str(score_multiplier), Color("#a9f5e9"))
+	var jc = Vector2(94, size.y - 112)
+	if joystick_active:
+		jc = joystick_center
+	draw_circle(jc, joystick_radius, Color(0.12, 0.45, 0.58, 0.30))
+	draw_arc(jc, joystick_radius, 0.0, TAU, 32, Color(0.35, 0.85, 0.95, 0.72), 3.0, true)
+	draw_circle(jc + joystick_vector * 35.0, 23.0, Color(0.55, 0.90, 1.0, 0.88))
+	var bc = Vector2(size.x - 76, size.y - 112)
+	draw_circle(bc, 48.0, Color(0.05, 0.38, 0.62, 0.38))
+	draw_arc(bc, 48.0, 0.0, TAU, 36, Color(0.35, 0.82, 1.0, 0.9), 4.0, true)
+	draw_circle(bc, 35.0, Color(0.10, 0.62, 0.88, 0.78) if boost else Color(0.12, 0.42, 0.62, 0.72))
+	draw_string(get_font(), Vector2(bc.x - 28, bc.y + 5), "BOOST", Color.white)
+	draw_string(get_font(), Vector2(18, size.y - 22), "JOYSTICK: MOVE  |  " + ws_status, Color("#d8f4ff"))
+
+func _draw_minimap(pos, map_size):
+	draw_rect(Rect2(pos, map_size), Color(0.01, 0.04, 0.08, 0.82))
+	draw_rect(Rect2(pos, map_size), Color(0.25, 0.78, 0.86, 0.85), false, 2.0)
+	var inner = map_size - Vector2(12, 12)
+	var origin = pos + Vector2(6, 6)
+	var self_dot = origin + Vector2(player.pos.x / max(1.0, world_size.x), player.pos.y / max(1.0, world_size.y)) * inner
+	draw_circle(self_dot, 4.5, Color("#48ff9a"))
+	for id in remote_players.keys():
+		var remote = remote_players[id]
+		var rx = clamp(float(remote.get("x", 0.0)) / max(1.0, world_size.x), 0.0, 1.0)
+		var ry = clamp(float(remote.get("y", 0.0)) / max(1.0, world_size.y), 0.0, 1.0)
+		var dot_color = Color(str(remote.get("color", "#36aaff")))
+		draw_circle(origin + Vector2(rx, ry) * inner, 3.5, dot_color)
+	draw_string(get_font(), pos + Vector2(7, 14), "MAP", Color("#d9faff"))
+
+func _draw_leaderboard(size):
+	var board_pos = Vector2(size.x - 190, 12)
+	var board_size = Vector2(178, 154)
+	draw_rect(Rect2(board_pos, board_size), Color(0.01, 0.04, 0.08, 0.82))
+	draw_rect(Rect2(board_pos, board_size), Color(0.25, 0.78, 0.86, 0.85), false, 2.0)
+	draw_string(get_font(), board_pos + Vector2(10, 20), "LEADERBOARD", Color("#f5dc78"))
+	var rows = [{"name":"YOU", "score":score, "color":player.color}]
+	for id in remote_players.keys():
+		var remote = remote_players[id]
+		rows.append({"name":str(remote.get("name", "Player")), "score":int(remote.get("score", 0)), "color":Color(str(remote.get("color", "#36aaff")))})
+	rows.sort_custom(self, "_leaderboard_desc")
+	for i in range(min(rows.size(), 6)):
+		var row = rows[i]
+		var row_color = row.color
+		draw_circle(board_pos + Vector2(12, 39 + i * 19), 4.0, row_color)
+		var label = str(i + 1) + ". " + str(row.name).substr(0, 10)
+		draw_string(get_font(), board_pos + Vector2(22, 43 + i * 19), label, Color.white)
+		draw_string(get_font(), board_pos + Vector2(132, 43 + i * 19), str(row.score), Color("#b9f4e8"))
+
+func _leaderboard_desc(a, b):
+	return int(a.score) > int(b.score)
 	var jc = Vector2(94, size.y - 112)
 	if joystick_active:
 		jc = joystick_center
