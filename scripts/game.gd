@@ -476,19 +476,6 @@ func _draw_leaderboard(size):
 
 func _leaderboard_desc(a, b):
 	return int(a.score) > int(b.score)
-	var jc = Vector2(94, size.y - 112)
-	if joystick_active:
-		jc = joystick_center
-	draw_circle(jc, joystick_radius, Color(0.12, 0.45, 0.58, 0.30))
-	draw_arc(jc, joystick_radius, 0.0, TAU, 32, Color(0.35, 0.85, 0.95, 0.72), 3.0, true)
-	draw_circle(jc + joystick_vector * 35.0, 23.0, Color(0.55, 0.90, 1.0, 0.88))
-	# Circular touch-control button, not a rectangular panel.
-	var bc = Vector2(size.x - 76, size.y - 112)
-	draw_circle(bc, 48.0, Color(0.05, 0.38, 0.62, 0.38))
-	draw_arc(bc, 48.0, 0.0, TAU, 36, Color(0.35, 0.82, 1.0, 0.9), 4.0, true)
-	draw_circle(bc, 35.0, Color(0.10, 0.62, 0.88, 0.78) if boost else Color(0.12, 0.42, 0.62, 0.72))
-	draw_string(get_font(), Vector2(bc.x - 28, bc.y + 5), "BOOST", Color.white)
-	draw_string(get_font(), Vector2(18, size.y - 22), "JOYSTICK: MOVE  |  " + ws_status, Color("#d8f4ff"))
 
 func get_font():
 	return font
