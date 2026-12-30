@@ -430,13 +430,22 @@ func _check_collisions():
 		_drop_worm_food(player)
 
 func _head_hits_body(mover, target):
-	if target.body.size() < 12:
+	# A short worm has no safely separated body behind its head yet.
+	if target.body.size() < 16:
 		return false
-	# Ignore the head and its immediately-following segments. They are
-	# adjacent by design and must never trigger self-collision.
-	var first_segment = 9 if mover == target else 2
-	for j in range(first_segment, target.body.size()):
-		if mover.pos.distance_squared_to(target.body[j]) < 324.0:
+	# The first 14 trail points are the head/neck turn area. Ignoring them
+	# prevents false deaths while turning tightly or when the trail updates.
+	var first_segment = 14 if mover == target else 2
+	for j in range(first_segment, target.body.size() - 1):
+		var a = target.body[j]
+		var b = target.body[j + 1]
+		var ab = b - a
+		var ab_len_sq = ab.length_squared()
+		if ab_len_sq <= 0.001:
+			continue
+		var t = clamp((mover.pos - a).dot(ab) / ab_len_sq, 0.0, 1.0)
+		var closest = a + ab * t
+		if mover.pos.distance_squared_to(closest) < 256.0:
 			return true
 	return false
 
