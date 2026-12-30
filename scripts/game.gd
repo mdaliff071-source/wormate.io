@@ -282,8 +282,9 @@ func _update_worm(w, delta, is_player):
 	w.angle += clamp(diff, -delta * 7.2, delta * 7.2)
 	var speed = w.speed if is_player else 145.0
 	if is_player and boost:
-		# Normal boost is 1.5x; collected powerups set exact 2x, 5x or 10x.
-		speed *= max(1.5, boost_multiplier)
+		# Power-up tiers remain x2/x5/x10, but movement stays controllable.
+		# Cap the actual speed boost so high-tier pickups do not make the worm uncontrollable.
+		speed *= clamp(max(1.35, boost_multiplier), 1.35, 1.8)
 	w.pos += Vector2(cos(w.angle), sin(w.angle)) * speed * delta
 	w.pos.x = clamp(w.pos.x, 30, world_size.x - 30)
 	w.pos.y = clamp(w.pos.y, 30, world_size.y - 30)
@@ -451,13 +452,14 @@ func _check_collisions():
 		_drop_worm_food(player)
 
 func _head_hits_body(mover, target):
-	# A short worm has no safely separated body behind its head yet.
-	if target.body.size() < 16:
+	# Do not test a short trail: it is still part of the head/neck turn area.
+	if target.body.size() < 24:
 		return false
-	# The first 14 trail points are the head/neck turn area. Ignoring them
-	# prevents false deaths while turning tightly or when the trail updates.
-	var first_segment = 14 if mover == target else 2
-	for j in range(first_segment, target.body.size() - 1):
+	# Ignore the near-head turning arc and the final tail tip. These points
+	# can overlap briefly while the sampled trail catches up after a turn.
+	var first_segment = 20 if mover == target else 2
+	var last_segment = target.body.size() - 5 if mover == target else target.body.size() - 1
+	for j in range(first_segment, last_segment):
 		var a = target.body[j]
 		var b = target.body[j + 1]
 		var ab = b - a
