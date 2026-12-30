@@ -44,6 +44,9 @@ var ws_send_timer = 0.0
 var ws_reconnect_timer = 0.0
 const WS_RECONNECT_DELAY = 3.0
 var remote_players = {}
+var bots = []
+const MAX_BOTS = 50
+var bot_names = ["Nova", "Pixel", "Comet", "Turbo", "Mango", "Blaze", "Orbit", "Frost", "Spark", "Rex"]
 
 func _ready():
 	rng.randomize()
@@ -88,6 +91,7 @@ func _reset_player():
 		foods.append({"pos": Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45)), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 12), "art": rng.randi_range(0, 11)})
 	for i in range(7):
 		_spawn_powerup()
+	_sync_bots(int(room_config.get("botCount", 10)))
 	camera_pos = player.pos
 
 func _process(delta):
@@ -95,8 +99,10 @@ func _process(delta):
 	_network_poll(delta)
 	if mode == "game":
 		_update_worm(player, delta, true)
+		_update_bots(delta)
 		_check_collisions()
 		if mode == "game":
+			_collect_bot_food()
 			if boost_time_left > 0.0:
 				boost_time_left = max(0.0, boost_time_left - delta)
 				if boost_time_left == 0.0:
@@ -272,10 +278,63 @@ func _apply_room_config(config):
 	)
 	room_boost_multiplier = clamp(float(config.get("boostMultiplier", room_boost_multiplier)), 1.0, 3.0)
 	room_food_rate = clamp(float(config.get("foodRate", room_food_rate)), 0.1, 10.0)
+	_sync_bots(int(config.get("botCount", bots.size())))
 	if player.has("speed"):
 		player.speed = clamp(float(config.get("speed", player.speed)), 50.0, 500.0)
 	player.pos.x = clamp(player.pos.x, 30.0, world_size.x - 30.0)
 	player.pos.y = clamp(player.pos.y, 30.0, world_size.y - 30.0)
+
+func _sync_bots(count):
+	count = clamp(count, 0, MAX_BOTS)
+	while bots.size() > count:
+		bots.pop_back()
+	while bots.size() < count:
+		var index = bots.size()
+		var pos = Vector2(rng.randf_range(180.0, world_size.x - 180.0), rng.randf_range(180.0, world_size.y - 180.0))
+		var color = Color.from_hsv(fmod(index * 0.137 + 0.08, 1.0), 0.78, 1.0)
+		var body = []
+		var angle = rng.randf_range(-PI, PI)
+		for segment in range(16):
+			body.append(pos - Vector2(cos(angle), sin(angle)) * segment * 12.0)
+		bots.append({"name": bot_names[index % bot_names.size()] + str(index + 1), "pos": pos, "angle": angle, "speed": rng.randf_range(115.0, 155.0), "body": body, "length": 14, "color": color, "think": 0.0, "target": pos})
+
+func _update_bots(delta):
+	for bot in bots:
+		bot.think -= delta
+		if bot.think <= 0.0:
+			bot.think = rng.randf_range(0.5, 1.5)
+			var nearest = null
+			var nearest_dist = 100000000.0
+			for food in foods:
+				var d = bot.pos.distance_squared_to(food.pos)
+				if d < nearest_dist:
+					nearest_dist = d
+					nearest = food.pos
+			if nearest != null and nearest_dist < 850.0 * 850.0:
+				bot.target = nearest
+			else:
+				bot.target = bot.pos + Vector2(rng.randf_range(-600, 600), rng.randf_range(-600, 600))
+		var desired = (bot.target - bot.pos).normalized()
+		if desired.length() > 0.1:
+			var target_angle = desired.angle()
+			var turn = wrapf(target_angle - bot.angle, -PI, PI)
+			bot.angle += clamp(turn, -delta * 2.8, delta * 2.8)
+		bot.pos += Vector2(cos(bot.angle), sin(bot.angle)) * bot.speed * delta
+		bot.pos.x = clamp(bot.pos.x, 35.0, world_size.x - 35.0)
+		bot.pos.y = clamp(bot.pos.y, 35.0, world_size.y - 35.0)
+		if bot.body.empty() or bot.body[0].distance_to(bot.pos) >= 12.0:
+			bot.body.push_front(bot.pos)
+		while bot.body.size() > int(bot.length) + 2:
+			bot.body.pop_back()
+
+func _collect_bot_food():
+	for bot in bots:
+		for i in range(foods.size() - 1, -1, -1):
+			if bot.pos.distance_to(foods[i].pos) < 30.0:
+				foods.remove(i)
+				bot.length = min(500, int(bot.length) + 1)
+				_spawn_food(Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45)))
+				break
 
 func _update_worm(w, delta, is_player):
 	var target_angle = w.angle
@@ -381,8 +440,19 @@ func _draw_world():
 		draw_circle(powerup.pos, 15.0, pc)
 		draw_string(get_font(), powerup.pos + Vector2(-12, 5), "x" + str(int(powerup.multiplier)), Color("#17202a"))
 	_draw_worm(player)
+	for bot in bots:
+		_draw_bot(bot)
 	for id in remote_players.keys():
 		_draw_remote_worm(remote_players[id])
+
+func _draw_bot(bot):
+	var pts = PoolVector2Array(bot.body)
+	if pts.size() < 2:
+		return
+	draw_polyline(pts, bot.color.darkened(0.25), 26.0, true)
+	draw_polyline(pts, bot.color, 22.0, true)
+	draw_circle(bot.pos, 15.0, bot.color.lightened(0.18))
+	draw_string(get_font(), bot.pos + Vector2(-22, -24), str(bot.name), Color("#e9f7ff"))
 
 func _draw_remote_worm(w):
 	var body = w.get("body", [])
@@ -457,6 +527,10 @@ func _draw_minimap(pos, map_size):
 		self_offset = self_offset.normalized() * map_radius
 	draw_circle(center + self_offset, 6.0, Color("#48ff9a"))
 	draw_arc(center + self_offset, 9.0, 0.0, TAU, 24, Color(0.28, 1.0, 0.62, 0.85), 1.5, true)
+	for bot in bots:
+		var bot_offset = Vector2((bot.pos.x / max(1.0, world_size.x) - 0.5) * 2.0, (bot.pos.y / max(1.0, world_size.y) - 0.5) * 2.0) * map_radius
+		if bot_offset.length() <= map_radius:
+			draw_circle(center + bot_offset, 4.0, bot.color)
 	for id in remote_players.keys():
 		var remote = remote_players[id]
 		var offset = Vector2((float(remote.get("x", 0.0)) / max(1.0, world_size.x) - 0.5) * 2.0, (float(remote.get("y", 0.0)) / max(1.0, world_size.y) - 0.5) * 2.0) * map_radius
@@ -472,6 +546,8 @@ func _draw_leaderboard(size):
 	draw_rect(Rect2(board_pos, board_size), Color(0.25, 0.78, 0.86, 0.85), false, 2.0)
 	draw_string(get_font(), board_pos + Vector2(10, 20), "LEADERBOARD", Color("#f5dc78"))
 	var rows = [{"name":"YOU", "score":score, "color":player.color}]
+	for bot in bots:
+		rows.append({"name":str(bot.name), "score":int(bot.length) * 10, "color":bot.color})
 	for id in remote_players.keys():
 		var remote = remote_players[id]
 		rows.append({"name":str(remote.get("name", "Player")), "score":int(remote.get("score", 0)), "color":Color(str(remote.get("color", "#36aaff")))})
