@@ -39,6 +39,8 @@ var ws = null
 var ws_status = "SERVER NOT DEPLOYED"
 var ws_join_sent = false
 var ws_send_timer = 0.0
+var ws_reconnect_timer = 0.0
+const WS_RECONNECT_DELAY = 3.0
 var remote_players = {}
 
 func _ready():
@@ -169,8 +171,15 @@ func _start_game():
 	if SERVER_BASE_URL == "":
 		ws_status = "SERVER NOT DEPLOYED"
 		return
-	if ws == null:
-		ws = WebSocketClient.new()
+	_connect_network()
+
+func _connect_network():
+	if mode != "game" or SERVER_BASE_URL == "":
+		return
+	ws = WebSocketClient.new()
+	ws_join_sent = false
+	ws_send_timer = 0.0
+	ws_reconnect_timer = 0.0
 	var endpoint = SERVER_BASE_URL.rstrip("/") + "/" + selected_region
 	var error = ws.connect_to_url(endpoint)
 	if error != OK:
@@ -184,6 +193,7 @@ func _network_poll(delta):
 	ws.poll()
 	var status = ws.get_connection_status()
 	if status == WebSocketClient.CONNECTION_CONNECTED:
+		ws_reconnect_timer = 0.0
 		if not ws_join_sent:
 			_send_network_packet({"type":"join", "name":"Worm", "color":player.color.to_html(false)})
 			ws_join_sent = true
@@ -195,10 +205,14 @@ func _network_poll(delta):
 				_send_player_state()
 	elif status == WebSocketClient.CONNECTION_CONNECTING:
 		ws_status = "CONNECTING"
-	elif status == WebSocketClient.CONNECTION_DISCONNECTED and ws_join_sent:
-		ws_status = "DISCONNECTED"
+	elif status == WebSocketClient.CONNECTION_DISCONNECTED:
 		ws_join_sent = false
-	while ws.get_peer(1) != null and ws.get_peer(1).get_available_packet_count() > 0:
+		if mode == "game":
+			ws_status = "DISCONNECTED - RECONNECTING"
+			ws_reconnect_timer += delta
+			if ws_reconnect_timer >= WS_RECONNECT_DELAY:
+				_connect_network()
+	while ws != null and ws.get_peer(1) != null and ws.get_peer(1).get_available_packet_count() > 0:
 		var raw = ws.get_peer(1).get_packet().get_string_from_utf8()
 		var parsed = JSON.parse(raw)
 		if parsed.error == OK:
