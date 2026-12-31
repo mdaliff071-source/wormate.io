@@ -511,7 +511,6 @@ func _draw_worm(w):
 	var body_points = PoolVector2Array(w.body)
 	draw_polyline(body_points, w.color.darkened(0.18), 27.0 * scale_factor, true)
 	draw_polyline(body_points, w.color, 23.0 * scale_factor, true)
-	var scale_factor = clamp(1.0 + max(0.0, float(w.length) - 14.0) * 0.004, 1.0, 1.85)
 	var head = w.body[0]
 	var forward = Vector2(cos(w.angle), sin(w.angle))
 	var side = Vector2(-forward.y, forward.x)
