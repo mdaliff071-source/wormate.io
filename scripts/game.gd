@@ -643,10 +643,8 @@ func _spawn_food(p):
 	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 11), "art": 0})
 
 func _check_collisions():
-	# Player head against own body.
-	if _head_hits_body(player, player, true):
-		_die_player("You hit your own body")
-		return
+	# Self-collision is disabled: the player can cross or touch its own body.
+	# Collisions with other snakes remain enabled.
 	# Player head against every local bot body, and bot heads against player body.
 	for bot in bots:
 		if _head_hits_body(player, bot, false) or _head_hits_body(bot, player, false):
