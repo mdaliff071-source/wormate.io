@@ -643,33 +643,81 @@ func _spawn_food(p):
 	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 11), "art": 0})
 
 func _check_collisions():
-	if _head_hits_body(player, player):
-		mode = "dead"
-		boost = false
-		joystick_active = false
-		joystick_touch_id = -1
-		boost_touch_id = -1
-		death_reason = "You ran into your own body"
-		_drop_worm_food(player)
+	# Player head against own body.
+	if _head_hits_body(player, player, true):
+		_die_player("You hit your own body")
+		return
+	# Player head against every local bot body, and bot heads against player body.
+	for bot in bots:
+		if _head_hits_body(player, bot, false) or _head_hits_body(bot, player, false):
+			_die_player("Snake collision")
+			return
+	# Remote players use the same body-point format received from the server.
+	for id in remote_players.keys():
+		var remote = remote_players[id]
+		if _head_hits_remote_body(player, remote) or _remote_head_hits_player_body(remote, player):
+			_die_player("Snake collision")
+			return
 
-func _head_hits_body(mover, target):
-	# Do not test a short trail: it is still part of the head/neck turn area.
-	if target.body.size() < 24:
+func _die_player(reason):
+	mode = "dead"
+	boost = false
+	joystick_active = false
+	joystick_touch_id = -1
+	boost_touch_id = -1
+	death_reason = reason
+	_drop_worm_food(player)
+
+func _head_hits_body(mover, target, own_body = false):
+	var body = target.get("body", [])
+	if body.size() < 3:
 		return false
-	# Ignore the near-head turning arc and the final tail tip. These points
-	# can overlap briefly while the sampled trail catches up after a turn.
-	var first_segment = 20 if mover == target else 2
-	var last_segment = target.body.size() - 5 if mover == target else target.body.size() - 1
+	# Skip only the immediate neck area; include the tail end in collision checks.
+	var first_segment = 8 if own_body else 1
+	var last_segment = body.size() - 1
 	for j in range(first_segment, last_segment):
-		var a = target.body[j]
-		var b = target.body[j + 1]
+		var a = body[j]
+		var b = body[j + 1]
 		var ab = b - a
 		var ab_len_sq = ab.length_squared()
 		if ab_len_sq <= 0.001:
 			continue
 		var t = clamp((mover.pos - a).dot(ab) / ab_len_sq, 0.0, 1.0)
 		var closest = a + ab * t
-		if mover.pos.distance_squared_to(closest) < 256.0:
+		if mover.pos.distance_squared_to(closest) < 625.0:
+			return true
+	return false
+
+func _head_hits_remote_body(mover, target):
+	var body = target.get("body", [])
+	if body.size() < 3:
+		return false
+	for j in range(1, body.size() - 1):
+		var a = Vector2(float(body[j].get("x", 0.0)), float(body[j].get("y", 0.0)))
+		var b = Vector2(float(body[j + 1].get("x", 0.0)), float(body[j + 1].get("y", 0.0)))
+		var ab = b - a
+		var ab_len_sq = ab.length_squared()
+		if ab_len_sq <= 0.001:
+			continue
+		var t = clamp((mover.pos - a).dot(ab) / ab_len_sq, 0.0, 1.0)
+		if mover.pos.distance_squared_to(a + ab * t) < 625.0:
+			return true
+	return false
+
+func _remote_head_hits_player_body(remote, target):
+	var head = Vector2(float(remote.get("x", 0.0)), float(remote.get("y", 0.0)))
+	var body = target.get("body", [])
+	if body.size() < 3:
+		return false
+	for j in range(1, body.size() - 1):
+		var a = body[j]
+		var b = body[j + 1]
+		var ab = b - a
+		var ab_len_sq = ab.length_squared()
+		if ab_len_sq <= 0.001:
+			continue
+		var t = clamp((head - a).dot(ab) / ab_len_sq, 0.0, 1.0)
+		if head.distance_squared_to(a + ab * t) < 625.0:
 			return true
 	return false
 
