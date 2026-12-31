@@ -28,6 +28,7 @@ var joystick_vector = Vector2.ZERO
 var joystick_radius = 58.0
 var boost = false
 var camera_pos = Vector2()
+var camera_zoom = 1.0
 var world_time = 0.0
 var score = 0
 var font = null
@@ -95,6 +96,7 @@ func _reset_player():
 		_spawn_powerup()
 	_sync_bots(int(room_config.get("botCount", 10)))
 	camera_pos = player.pos
+	camera_zoom = 1.0
 
 func _process(delta):
 	world_time += delta
@@ -113,6 +115,8 @@ func _process(delta):
 			_collect_food()
 			_collect_powerups()
 		camera_pos = camera_pos.linear_interpolate(player.pos, min(1.0, delta * 5.0))
+		var target_zoom = clamp(1.0 / (1.0 + max(0.0, float(player.length) - 14.0) * 0.006), 0.62, 1.0)
+		camera_zoom = lerp(camera_zoom, target_zoom, min(1.0, delta * 2.5))
 	update()
 
 func _input(event):
@@ -376,9 +380,7 @@ func _collect_food():
 		if player.pos.distance_to(foods[i].pos) < 34:
 			foods.remove(i)
 			food_eaten += 1
-			if food_eaten >= 100:
-				food_eaten -= 100
-				player.length += 1
+			player.length = min(1200, int(player.length) + 1)
 			score += 10 * score_multiplier
 			var p = Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45))
 			_spawn_food(p)
@@ -406,7 +408,7 @@ func _draw():
 		_draw_menu(screen)
 	else:
 		draw_rect(Rect2(Vector2.ZERO, screen), Color("#07111e"))
-		draw_set_transform(screen * 0.5 - camera_pos, 0, Vector2.ONE)
+		draw_set_transform(screen * 0.5 - camera_pos * camera_zoom, 0, Vector2(camera_zoom, camera_zoom))
 		_draw_world()
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		_draw_hud(screen)
@@ -504,14 +506,16 @@ func _draw_worm(w):
 	var pts = PoolVector2Array()
 	for p in w.body:
 		pts.append(p + Vector2(2, 4))
-	draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.20), 31.0, true)
+	var scale_factor = clamp(1.0 + max(0.0, float(w.length) - 14.0) * 0.004, 1.0, 1.85)
+	draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.20), 31.0 * scale_factor, true)
 	var body_points = PoolVector2Array(w.body)
-	draw_polyline(body_points, w.color.darkened(0.18), 27.0, true)
-	draw_polyline(body_points, w.color, 23.0, true)
+	draw_polyline(body_points, w.color.darkened(0.18), 27.0 * scale_factor, true)
+	draw_polyline(body_points, w.color, 23.0 * scale_factor, true)
+	var scale_factor = clamp(1.0 + max(0.0, float(w.length) - 14.0) * 0.004, 1.0, 1.85)
 	var head = w.body[0]
 	var forward = Vector2(cos(w.angle), sin(w.angle))
 	var side = Vector2(-forward.y, forward.x)
-	var points = PoolVector2Array([head + forward * 23, head + forward * 9 + side * 18, head - forward * 15 + side * 16, head - forward * 19 - side * 16, head + forward * 9 - side * 18])
+	var points = PoolVector2Array([head + forward * 23 * scale_factor, head + forward * 9 * scale_factor + side * 18 * scale_factor, head - forward * 15 * scale_factor + side * 16 * scale_factor, head - forward * 19 * scale_factor - side * 16 * scale_factor, head + forward * 9 * scale_factor - side * 18 * scale_factor])
 	draw_colored_polygon(points, w.color.lightened(0.16))
 	draw_polyline(PoolVector2Array([points[0], points[1], points[2], points[3], points[4], points[0]]), w.color.darkened(0.30), 2.0, true)
 	draw_circle(head + forward * 9 + side * 7, 4.5, Color.white)
