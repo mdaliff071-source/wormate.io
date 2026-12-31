@@ -294,14 +294,35 @@ func _apply_room_config(config):
 	var configured_width = clamp(float(config.get("worldWidth", world_size.x)), 500.0, 30000.0)
 	var configured_height = clamp(float(config.get("worldHeight", world_size.y)), 500.0, 30000.0)
 	var arena_diameter = max(configured_width, configured_height)
+	var old_world_size = world_size
 	world_size = Vector2(arena_diameter, arena_diameter)
 	room_boost_multiplier = clamp(float(config.get("boostMultiplier", room_boost_multiplier)), 1.0, 3.0)
 	room_food_rate = clamp(float(config.get("foodRate", room_food_rate)), 0.1, 10.0)
 	_sync_bots(int(config.get("botCount", bots.size())))
 	if player.has("speed"):
 		player.speed = clamp(float(config.get("speed", player.speed)), 50.0, 500.0)
-	player.pos.x = clamp(player.pos.x, 30.0, world_size.x - 30.0)
-	player.pos.y = clamp(player.pos.y, 30.0, world_size.y - 30.0)
+	# Room size can arrive after initial food spawn. Rebuild food positions
+	# against the final circular arena so no pellets remain outside its edge.
+	if old_world_size != world_size:
+		player.pos = world_size * 0.5
+		player.body.clear()
+		for segment in range(int(player.length) + 2):
+			player.body.append(player.pos - Vector2(segment * 12.0, 0.0))
+		for bot in bots:
+			bot.pos = _random_world_position(180.0)
+			bot.body.clear()
+			for segment in range(int(bot.length) + 2):
+				bot.body.append(bot.pos - Vector2(segment * 12.0, 0.0))
+			bot.target = bot.pos
+		foods.clear()
+		for food_index in range(FOOD_COUNT):
+			_spawn_food(_random_world_position(60.0))
+	else:
+		var arena_center = world_size * 0.5
+		var arena_radius = world_size.x * 0.5 - 60.0
+		var offset = player.pos - arena_center
+		if offset.length() > arena_radius:
+			player.pos = arena_center + offset.normalized() * arena_radius
 
 func _sync_bots(count):
 	count = clamp(count, 0, MAX_BOTS)
@@ -324,7 +345,7 @@ func _update_bots(delta):
 			bot.think = rng.randf_range(0.5, 1.5)
 			var nearest = null
 			var nearest_dist = 100000000.0
-			for food_index in range(0, foods.size(), 6):
+			for food_index in range(0, foods.size(), 12):
 				var food = foods[food_index]
 				var d = bot.pos.distance_squared_to(food.pos)
 				if d < nearest_dist:
@@ -356,7 +377,7 @@ func _collect_bot_food():
 		bot.food_check = float(bot.get("food_check", 0.0)) - get_process_delta_time()
 		if bot.food_check > 0.0:
 			continue
-		bot.food_check = 0.25
+		bot.food_check = 0.50
 		for i in range(foods.size() - 1, -1, -1):
 			if bot.pos.distance_to(foods[i].pos) < 30.0:
 				foods.remove(i)
@@ -485,8 +506,8 @@ func _draw_world():
 				draw_circle(point, 1.4, Color(0.25, 0.62, 0.78, 0.16))
 	draw_arc(center, radius, 0.0, TAU, 180, Color("#19d9c0"), 18.0, true)
 	draw_arc(center, radius - 12.0, 0.0, TAU, 180, Color(0.12, 0.55, 0.67, 0.45), 2.0, true)
-	for f in foods:
-		if view_rect.has_point(f.pos):
+		for f in foods:
+		if view_rect.has_point(f.pos) and f.pos.distance_squared_to(center) <= radius * radius:
 			draw_circle(f.pos, f.size, f.color)
 			draw_circle(f.pos + Vector2(-2, -2), f.size * 0.30, Color(1, 1, 1, 0.85))
 	for powerup in powerups:
