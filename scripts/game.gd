@@ -4,8 +4,8 @@ var world_size = Vector2(16000, 16000)
 var room_boost_multiplier = 1.45
 var room_food_rate = 1.0
 var room_config = {}
-const FOOD_COUNT = 520
-const MAX_FOODS = 1000
+const FOOD_COUNT = 220
+const MAX_FOODS = 500
 
 var rng = RandomNumberGenerator.new()
 var mode = "menu"
@@ -520,7 +520,8 @@ func _draw_bot(bot):
 	if pts.size() < 2:
 		return
 	draw_polyline(pts, bot.color.darkened(0.25), 26.0, true)
-	draw_polyline(pts, bot.color, 22.0, true)
+	draw_polyline(pts, Color.white, 22.0, true)
+	draw_polyline(pts, Color(bot.color.r, bot.color.g, bot.color.b, 0.90), 18.0, true)
 	draw_circle(bot.pos, 15.0, bot.color.lightened(0.18))
 	draw_string(get_font(), bot.pos + Vector2(-22, -24), str(bot.name), Color("#e9f7ff"))
 
@@ -533,7 +534,8 @@ func _draw_remote_worm(w):
 		pts.append(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
 	var color = Color(str(w.get("color", "#27a4ff")))
 	draw_polyline(pts, color.darkened(0.22), 25.0, true)
-	draw_polyline(pts, color, 21.0, true)
+	draw_polyline(pts, Color.white, 21.0, true)
+	draw_polyline(pts, Color(color.r, color.g, color.b, 0.90), 17.0, true)
 	var head = Vector2(float(w.get("x", pts[0].x)), float(w.get("y", pts[0].y)))
 	draw_circle(head, 15.0, color.lightened(0.15))
 	draw_string(get_font(), head + Vector2(-24, -24), str(w.get("name", "Player")), Color.white)
@@ -548,7 +550,9 @@ func _draw_worm(w):
 	draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.20), 31.0 * scale_factor, true)
 	var body_points = PoolVector2Array(w.body)
 	draw_polyline(body_points, w.color.darkened(0.18), 27.0 * scale_factor, true)
-	draw_polyline(body_points, w.color, 23.0 * scale_factor, true)
+	# Shared white body base; the selected skin is applied as a runtime tint.
+	draw_polyline(body_points, Color.white, 23.0 * scale_factor, true)
+	draw_polyline(body_points, Color(w.color.r, w.color.g, w.color.b, 0.90), 19.0 * scale_factor, true)
 	var head = w.body[0]
 	var forward = Vector2(cos(w.angle), sin(w.angle))
 	var side = Vector2(-forward.y, forward.x)
