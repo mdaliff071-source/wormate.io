@@ -506,7 +506,7 @@ func _draw_world():
 				draw_circle(point, 1.4, Color(0.25, 0.62, 0.78, 0.16))
 	draw_arc(center, radius, 0.0, TAU, 180, Color("#19d9c0"), 18.0, true)
 	draw_arc(center, radius - 12.0, 0.0, TAU, 180, Color(0.12, 0.55, 0.67, 0.45), 2.0, true)
-		for f in foods:
+	for f in foods:
 		if view_rect.has_point(f.pos) and f.pos.distance_squared_to(center) <= radius * radius:
 			draw_circle(f.pos, f.size, f.color)
 			draw_circle(f.pos + Vector2(-2, -2), f.size * 0.30, Color(1, 1, 1, 0.85))
