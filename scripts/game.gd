@@ -38,6 +38,8 @@ const SERVER_BASE_URL = "wss://wormate-controller.mdaliff071.workers.dev"
 var selected_region = "asia"
 var ws = null
 var ws_status = "SERVER NOT DEPLOYED"
+var network_ready = false
+var network_retry_rect = Rect2()
 var ws_join_sent = false
 var ws_text_mode_set = false
 var ws_send_timer = 0.0
@@ -97,7 +99,7 @@ func _reset_player():
 func _process(delta):
 	world_time += delta
 	_network_poll(delta)
-	if mode == "game":
+	if mode == "game" and network_ready:
 		_update_worm(player, delta, true)
 		_update_bots(delta)
 		_check_collisions()
@@ -121,6 +123,9 @@ func _input(event):
 				_menu_tap(event.position)
 			elif mode == "dead":
 				_start_game()
+			elif mode == "game" and not network_ready:
+				if network_retry_rect.has_point(event.position):
+					_connect_network()
 			elif event.position.x < get_viewport_rect().size.x * 0.48 and event.position.y > get_viewport_rect().size.y * 0.48 and joystick_touch_id == -1:
 				joystick_touch_id = tid
 				joystick_active = true
@@ -146,6 +151,9 @@ func _input(event):
 				_menu_tap(event.position)
 			elif mode == "dead":
 				_start_game()
+			elif mode == "game" and not network_ready:
+				if network_retry_rect.has_point(event.position):
+					_connect_network()
 			elif event.position.x > get_viewport_rect().size.x * 0.70 and event.position.y > get_viewport_rect().size.y * 0.58:
 				boost = true
 			else:
@@ -174,6 +182,7 @@ func _menu_tap(p):
 		_start_game()
 
 func _start_game():
+	network_ready = false
 	_reset_player()
 	mode = "game"
 	remote_players.clear()
@@ -186,6 +195,7 @@ func _start_game():
 func _connect_network():
 	if mode != "game" or SERVER_BASE_URL == "":
 		return
+	network_ready = false
 	ws = WebSocketClient.new()
 	ws_join_sent = false
 	ws_text_mode_set = false
@@ -200,10 +210,13 @@ func _connect_network():
 
 func _network_poll(delta):
 	if ws == null:
+		if mode == "game":
+			network_ready = false
 		return
 	ws.poll()
 	var status = ws.get_connection_status()
 	if status == WebSocketClient.CONNECTION_CONNECTED:
+		network_ready = true
 		ws_reconnect_timer = 0.0
 		var connected_peer = ws.get_peer(1)
 		if connected_peer != null and not ws_text_mode_set:
@@ -220,8 +233,10 @@ func _network_poll(delta):
 				ws_send_timer = 0.0
 				_send_player_state()
 	elif status == WebSocketClient.CONNECTION_CONNECTING:
+		network_ready = false
 		ws_status = "CONNECTING"
 	elif status == WebSocketClient.CONNECTION_DISCONNECTED:
+		network_ready = false
 		ws_join_sent = false
 		if mode == "game":
 			ws_status = "DISCONNECTED - RECONNECTING"
@@ -395,10 +410,25 @@ func _draw():
 		_draw_world()
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		_draw_hud(screen)
+		if mode == "game" and not network_ready:
+			_draw_connection_overlay(screen)
 		if mode == "dead":
 			draw_rect(Rect2(Vector2.ZERO, screen), Color(0.01, 0.03, 0.06, 0.72))
 			draw_string(get_font(), Vector2(screen.x * 0.5 - 75, screen.y * 0.46), "WORM LOST", Color("#ff6677"))
 			draw_string(get_font(), Vector2(screen.x * 0.5 - 105, screen.y * 0.55), "Tap to respawn", Color.white)
+
+func _draw_connection_overlay(size):
+	var panel_size = Vector2(min(420.0, size.x - 36.0), 220.0)
+	var panel_pos = (size - panel_size) * 0.5
+	network_retry_rect = Rect2(panel_pos + Vector2(35.0, 142.0), Vector2(panel_size.x - 70.0, 52.0))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.02, 0.05, 0.76))
+	draw_rect(Rect2(panel_pos, panel_size), Color("#102637"))
+	draw_rect(Rect2(panel_pos, panel_size), Color("#32c9d5"), false, 2.0)
+	draw_string(get_font(), panel_pos + Vector2(28.0, 48.0), "INTERNET CONNECTION LOST", Color("#ffffff"))
+	var message = "Connecting..." if ws_status == "CONNECTING" else "Check your internet and retry."
+	draw_string(get_font(), panel_pos + Vector2(28.0, 88.0), message, Color("#b9dce8"))
+	draw_rect(network_retry_rect, Color("#20bd78"))
+	draw_string(get_font(), network_retry_rect.position + Vector2(network_retry_rect.size.x * 0.5 - 35.0, 33.0), "RETRY", Color.white)
 
 func _draw_menu(size):
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#102331"))
