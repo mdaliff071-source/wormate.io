@@ -702,8 +702,8 @@ func _head_hits_remote_body(mover, target):
 			return true
 	return false
 
-func _remote_head_hits_player_body(remote, target):
-	var head = Vector2(float(remote.get("x", 0.0)), float(remote.get("y", 0.0)))
+func _remote_head_hits_player_body(remote_state, target):
+	var head = Vector2(float(remote_state.get("x", 0.0)), float(remote_state.get("y", 0.0)))
 	var body = target.get("body", [])
 	if body.size() < 3:
 		return false
