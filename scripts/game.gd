@@ -494,16 +494,6 @@ func _draw_world():
 	var view_rect = Rect2(camera_pos - view * 0.5 - Vector2(40, 40), view + Vector2(80, 80))
 	draw_circle(center, radius + 500.0, Color("#081522"))
 	draw_circle(center, radius, Color("#102b40"))
-	# Sparse floor markers replace hundreds of full-length grid lines.
-	var grid_start_x = max(0, int(floor(view_rect.position.x / 320.0)) * 320)
-	var grid_end_x = min(int(world_size.x), int(view_rect.end.x) + 320)
-	var grid_start_y = max(0, int(floor(view_rect.position.y / 320.0)) * 320)
-	var grid_end_y = min(int(world_size.y), int(view_rect.end.y) + 320)
-	for x in range(grid_start_x, grid_end_x, 320):
-		for y in range(grid_start_y, grid_end_y, 320):
-			var point = Vector2(x, y)
-			if point.distance_squared_to(center) < radius * radius and view_rect.has_point(point):
-				draw_circle(point, 1.4, Color(0.25, 0.62, 0.78, 0.16))
 	draw_arc(center, radius, 0.0, TAU, 180, Color("#19d9c0"), 18.0, true)
 	draw_arc(center, radius - 12.0, 0.0, TAU, 180, Color(0.12, 0.55, 0.67, 0.45), 2.0, true)
 	for f in foods:
