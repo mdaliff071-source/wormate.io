@@ -315,7 +315,7 @@ func _sync_bots(count):
 		var angle = rng.randf_range(-PI, PI)
 		for segment in range(16):
 			body.append(pos - Vector2(cos(angle), sin(angle)) * segment * 12.0)
-		bots.append({"name": bot_names[index % bot_names.size()] + str(index + 1), "pos": pos, "angle": angle, "speed": rng.randf_range(115.0, 155.0), "body": body, "length": 14, "color": color, "think": 0.0, "target": pos})
+		bots.append({"name": bot_names[index % bot_names.size()] + str(index + 1), "pos": pos, "angle": angle, "speed": rng.randf_range(115.0, 155.0), "body": body, "length": 14, "color": color, "think": 0.0, "food_check": 0.0, "target": pos})
 
 func _update_bots(delta):
 	for bot in bots:
@@ -353,6 +353,10 @@ func _update_bots(delta):
 
 func _collect_bot_food():
 	for bot in bots:
+		bot.food_check = float(bot.get("food_check", 0.0)) - get_process_delta_time()
+		if bot.food_check > 0.0:
+			continue
+		bot.food_check = 0.25
 		for i in range(foods.size() - 1, -1, -1):
 			if bot.pos.distance_to(foods[i].pos) < 30.0:
 				foods.remove(i)
