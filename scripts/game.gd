@@ -291,10 +291,10 @@ func _handle_network_packet(packet):
 
 func _apply_room_config(config):
 	room_config = config.duplicate(true)
-	world_size = Vector2(
-		clamp(float(config.get("worldWidth", world_size.x)), 500.0, 30000.0),
-		clamp(float(config.get("worldHeight", world_size.y)), 500.0, 30000.0)
-	)
+	var configured_width = clamp(float(config.get("worldWidth", world_size.x)), 500.0, 30000.0)
+	var configured_height = clamp(float(config.get("worldHeight", world_size.y)), 500.0, 30000.0)
+	var arena_diameter = max(configured_width, configured_height)
+	world_size = Vector2(arena_diameter, arena_diameter)
 	room_boost_multiplier = clamp(float(config.get("boostMultiplier", room_boost_multiplier)), 1.0, 3.0)
 	room_food_rate = clamp(float(config.get("foodRate", room_food_rate)), 0.1, 10.0)
 	_sync_bots(int(config.get("botCount", bots.size())))
@@ -340,8 +340,12 @@ func _update_bots(delta):
 			var turn = wrapf(target_angle - bot.angle, -PI, PI)
 			bot.angle += clamp(turn, -delta * 2.8, delta * 2.8)
 		bot.pos += Vector2(cos(bot.angle), sin(bot.angle)) * bot.speed * delta
-		bot.pos.x = clamp(bot.pos.x, 35.0, world_size.x - 35.0)
-		bot.pos.y = clamp(bot.pos.y, 35.0, world_size.y - 35.0)
+		var center = world_size * 0.5
+		var radius = min(world_size.x, world_size.y) * 0.5 - 40.0
+		var offset = bot.pos - center
+		if offset.length() > radius:
+			bot.pos = center + offset.normalized() * radius
+			bot.angle = (center - bot.pos).angle()
 		if bot.body.empty() or bot.body[0].distance_to(bot.pos) >= 12.0:
 			bot.body.push_front(bot.pos)
 		while bot.body.size() > int(bot.length) + 2:
@@ -353,7 +357,7 @@ func _collect_bot_food():
 			if bot.pos.distance_to(foods[i].pos) < 30.0:
 				foods.remove(i)
 				bot.length = min(500, int(bot.length) + 1)
-				_spawn_food(Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45)))
+				_spawn_food(_random_world_position(45.0))
 				break
 
 func _update_worm(w, delta, is_player):
@@ -387,10 +391,10 @@ func _collect_food():
 			food_eaten += 1
 			player.length = min(1200, int(player.length) + 1)
 			score += 10 * score_multiplier
-			var p = Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45))
+			var p = _random_world_position(45.0)
 			_spawn_food(p)
 			for extra in range(max(0, int(ceil(room_food_rate)) - 1)):
-				_spawn_food(Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45)))
+				_spawn_food(_random_world_position(45.0))
 
 
 func _random_world_position(margin = 40.0):
@@ -403,7 +407,7 @@ func _random_world_position(margin = 40.0):
 func _spawn_powerup():
 	var kinds = [2.0, 5.0, 10.0]
 	var multiplier = kinds[rng.randi_range(0, kinds.size() - 1)]
-	powerups.append({"pos": Vector2(rng.randf_range(100, world_size.x - 100), rng.randf_range(100, world_size.y - 100)), "multiplier": multiplier})
+	powerups.append({"pos": _random_world_position(100.0), "multiplier": multiplier})
 
 func _collect_powerups():
 	for i in range(powerups.size() - 1, -1, -1):
@@ -466,8 +470,12 @@ func _draw_world():
 	draw_circle(center, radius + 500.0, Color("#081522"))
 	draw_circle(center, radius, Color("#102b40"))
 	# Sparse floor markers replace hundreds of full-length grid lines.
-	for x in range(0, int(world_size.x), 320):
-		for y in range(0, int(world_size.y), 320):
+	var grid_start_x = max(0, int(floor(view_rect.position.x / 320.0)) * 320)
+	var grid_end_x = min(int(world_size.x), int(view_rect.end.x) + 320)
+	var grid_start_y = max(0, int(floor(view_rect.position.y / 320.0)) * 320)
+	var grid_end_y = min(int(world_size.y), int(view_rect.end.y) + 320)
+	for x in range(grid_start_x, grid_end_x, 320):
+		for y in range(grid_start_y, grid_end_y, 320):
 			var point = Vector2(x, y)
 			if point.distance_squared_to(center) < radius * radius and view_rect.has_point(point):
 				draw_circle(point, 1.4, Color(0.25, 0.62, 0.78, 0.16))
