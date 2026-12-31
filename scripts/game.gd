@@ -1,11 +1,11 @@
 extends Node2D
 
-var world_size = Vector2(12000, 9000)
+var world_size = Vector2(16000, 16000)
 var room_boost_multiplier = 1.45
 var room_food_rate = 1.0
 var room_config = {}
-const FOOD_COUNT = 650
-const MAX_FOODS = 1800
+const FOOD_COUNT = 520
+const MAX_FOODS = 1000
 
 var rng = RandomNumberGenerator.new()
 var mode = "menu"
@@ -91,7 +91,7 @@ func _reset_player():
 	foods.clear()
 	powerups.clear()
 	for i in range(FOOD_COUNT):
-		foods.append({"pos": Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45)), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 12), "art": rng.randi_range(0, 11)})
+		foods.append({"pos": _random_world_position(45.0), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 12), "art": rng.randi_range(0, 11)})
 	for i in range(7):
 		_spawn_powerup()
 	_sync_bots(int(room_config.get("botCount", 10)))
@@ -309,7 +309,7 @@ func _sync_bots(count):
 		bots.pop_back()
 	while bots.size() < count:
 		var index = bots.size()
-		var pos = Vector2(rng.randf_range(180.0, world_size.x - 180.0), rng.randf_range(180.0, world_size.y - 180.0))
+		var pos = _random_world_position(180.0)
 		var color = Color.from_hsv(fmod(index * 0.137 + 0.08, 1.0), 0.78, 1.0)
 		var body = []
 		var angle = rng.randf_range(-PI, PI)
@@ -324,7 +324,8 @@ func _update_bots(delta):
 			bot.think = rng.randf_range(0.5, 1.5)
 			var nearest = null
 			var nearest_dist = 100000000.0
-			for food in foods:
+			for food_index in range(0, foods.size(), 6):
+				var food = foods[food_index]
 				var d = bot.pos.distance_squared_to(food.pos)
 				if d < nearest_dist:
 					nearest_dist = d
@@ -367,8 +368,12 @@ func _update_worm(w, delta, is_player):
 		# Cap the actual speed boost so high-tier pickups do not make the worm uncontrollable.
 		speed *= clamp(max(1.35, boost_multiplier), 1.35, 1.8)
 	w.pos += Vector2(cos(w.angle), sin(w.angle)) * speed * delta
-	w.pos.x = clamp(w.pos.x, 30, world_size.x - 30)
-	w.pos.y = clamp(w.pos.y, 30, world_size.y - 30)
+	var arena_center = world_size * 0.5
+	var arena_radius = min(world_size.x, world_size.y) * 0.5 - 35.0
+	var from_center = w.pos - arena_center
+	if from_center.length() > arena_radius:
+		w.pos = arena_center + from_center.normalized() * arena_radius
+		w.angle = (arena_center - w.pos).angle()
 	if w.body.empty() or w.body[0].distance_to(w.pos) >= 12.0:
 		w.body.push_front(w.pos)
 	var wanted = max(12, int(w.length) + 2)
@@ -387,6 +392,13 @@ func _collect_food():
 			for extra in range(max(0, int(ceil(room_food_rate)) - 1)):
 				_spawn_food(Vector2(rng.randf_range(45, world_size.x - 45), rng.randf_range(45, world_size.y - 45)))
 
+
+func _random_world_position(margin = 40.0):
+	var center = world_size * 0.5
+	var radius = max(100.0, min(world_size.x, world_size.y) * 0.5 - margin)
+	var angle = rng.randf_range(-PI, PI)
+	var distance = sqrt(rng.randf()) * radius
+	return center + Vector2(cos(angle), sin(angle)) * distance
 
 func _spawn_powerup():
 	var kinds = [2.0, 5.0, 10.0]
@@ -446,22 +458,25 @@ func _draw_menu(size):
 	draw_string(get_font(), Vector2(size.x * 0.5 - 43, size.y * 0.70 + 40), "PLAY", Color("#ffffff"))
 
 func _draw_world():
-	# Arena floor and outer space.
-	draw_rect(Rect2(Vector2(-600, -600), world_size + Vector2(1200, 1200)), Color("#081522"))
-	for i in range(12):
-		var sx = fmod(i * 173.0 + i * 19.0, world_size.x + 900.0) - 450.0
-		var sy = fmod(i * 97.0 + i * 43.0, world_size.y + 900.0) - 450.0
-		draw_circle(Vector2(sx, sy), 1.5, Color(0.42, 0.72, 0.9, 0.22))
-	draw_rect(Rect2(Vector2.ZERO, world_size), Color("#102b40"))
-	for x in range(0, int(world_size.x), 160):
-		draw_line(Vector2(x, 0), Vector2(x, world_size.y), Color(0.25, 0.62, 0.78, 0.10), 1)
-	for y in range(0, int(world_size.y), 160):
-		draw_line(Vector2(0, y), Vector2(world_size.x, y), Color(0.25, 0.62, 0.78, 0.10), 1)
-	draw_rect(Rect2(Vector2(-10, -10), world_size + Vector2(20, 20)), Color("#19d9c0"), false, 18)
-	draw_rect(Rect2(Vector2(8, 8), world_size - Vector2(16, 16)), Color(0.12, 0.55, 0.67, 0.45), false, 2)
+	# Circular arena; only draw the arena and food visible in the camera window.
+	var center = world_size * 0.5
+	var radius = min(world_size.x, world_size.y) * 0.5 - 20.0
+	var view = get_viewport_rect().size / max(0.01, camera_zoom)
+	var view_rect = Rect2(camera_pos - view * 0.5 - Vector2(40, 40), view + Vector2(80, 80))
+	draw_circle(center, radius + 500.0, Color("#081522"))
+	draw_circle(center, radius, Color("#102b40"))
+	# Sparse floor markers replace hundreds of full-length grid lines.
+	for x in range(0, int(world_size.x), 320):
+		for y in range(0, int(world_size.y), 320):
+			var point = Vector2(x, y)
+			if point.distance_squared_to(center) < radius * radius and view_rect.has_point(point):
+				draw_circle(point, 1.4, Color(0.25, 0.62, 0.78, 0.16))
+	draw_arc(center, radius, 0.0, TAU, 180, Color("#19d9c0"), 18.0, true)
+	draw_arc(center, radius - 12.0, 0.0, TAU, 180, Color(0.12, 0.55, 0.67, 0.45), 2.0, true)
 	for f in foods:
-		draw_circle(f.pos, f.size, f.color)
-		draw_circle(f.pos + Vector2(-2, -2), f.size * 0.30, Color(1, 1, 1, 0.85))
+		if view_rect.has_point(f.pos):
+			draw_circle(f.pos, f.size, f.color)
+			draw_circle(f.pos + Vector2(-2, -2), f.size * 0.30, Color(1, 1, 1, 0.85))
 	for powerup in powerups:
 		var pc = Color("#ffd447")
 		if powerup.multiplier == 5.0:
