@@ -398,9 +398,10 @@ func _update_worm(w, delta, is_player):
 	w.angle += clamp(diff, -delta * 7.2, delta * 7.2)
 	var speed = w.speed if is_player else 145.0
 	if is_player and boost:
-		# Power-up tiers remain x2/x5/x10, but movement stays controllable.
-		# Cap the actual speed boost so high-tier pickups do not make the worm uncontrollable.
-		speed *= clamp(max(1.35, boost_multiplier), 1.35, 1.8)
+		# x2/x5/x10 pickups affect food score only. Boost movement is a fixed,
+		# non-stacking multiplier so repeated pickups cannot multiply movement.
+		speed *= clamp(room_boost_multiplier, 1.0, 1.55)
+	var previous_head = w.body[0] if not w.body.empty() else w.pos
 	w.pos += Vector2(cos(w.angle), sin(w.angle)) * speed * delta
 	var arena_center = world_size * 0.5
 	var arena_radius = min(world_size.x, world_size.y) * 0.5 - 35.0
@@ -408,8 +409,15 @@ func _update_worm(w, delta, is_player):
 	if from_center.length() > arena_radius:
 		w.pos = arena_center + from_center.normalized() * arena_radius
 		w.angle = (arena_center - w.pos).angle()
-	if w.body.empty() or w.body[0].distance_to(w.pos) >= 12.0:
-		w.body.push_front(w.pos)
+	# Insert every 12 world units, even when a long frame/boost moves the
+	# head much farther. This keeps the whole body following the head evenly.
+	var gap = previous_head.distance_to(w.pos)
+	if gap >= 12.0:
+		var trail_dir = (w.pos - previous_head).normalized()
+		while gap >= 12.0:
+			previous_head += trail_dir * 12.0
+			w.body.push_front(previous_head)
+			gap -= 12.0
 	var wanted = max(12, int(w.length) + 2)
 	while w.body.size() > wanted:
 		w.body.pop_back()
@@ -417,10 +425,11 @@ func _update_worm(w, delta, is_player):
 func _collect_food():
 	for i in range(foods.size() - 1, -1, -1):
 		if player.pos.distance_to(foods[i].pos) < 34:
+			var food_value = int(foods[i].get("value", 10 * score_multiplier))
 			foods.remove(i)
 			food_eaten += 1
 			player.length = min(1200, int(player.length) + 1)
-			score += 10 * score_multiplier
+			score += max(1, food_value)
 			var p = _random_world_position(45.0)
 			_spawn_food(p)
 			for extra in range(max(0, int(ceil(room_food_rate)) - 1)):
@@ -678,7 +687,7 @@ func _add_network_death_food(packet):
 	for item in packet.get("foods", []):
 		if foods.size() >= MAX_FOODS:
 			foods.remove(0)
-		foods.append({"pos":Vector2(float(item.get("x", 0.0)), float(item.get("y", 0.0))), "color":color.lightened(0.12), "size":2.2, "art":0})
+		foods.append({"pos":Vector2(float(item.get("x", 0.0)), float(item.get("y", 0.0))), "color":color.lightened(0.12), "size":2.2, "art":0, "value":max(1, int(item.get("value", 10)) )})
 
 func _spawn_food(p):
 	if foods.size() >= MAX_FOODS:
@@ -726,11 +735,8 @@ func _die_player(reason):
 	joystick_touch_id = -1
 	boost_touch_id = -1
 	death_reason = reason
-	_drop_worm_food(player)
-	var drops = []
-	for i in range(0, min(player.body.size(), 60), 2):
-		drops.append({"x":player.body[i].x, "y":player.body[i].y})
-	_send_network_packet({"type":"death", "foods":drops, "color":player.color.to_html(false)})
+	var drops = _drop_worm_food(player)
+	_send_network_packet({"type":"death", "score":score, "foods":drops, "color":player.color.to_html(false)})
 
 func _die_bot(index):
 	if index < 0 or index >= bots.size():
@@ -805,10 +811,17 @@ func _remote_head_hits_player_body(remote_state, target):
 	return false
 
 func _drop_worm_food(w):
-	# Reserve room first so death drops are not silently rejected at the food cap.
+	# Split the dead snake's score across its dropped pellets. The total value
+	# stays close to the lost score instead of every pellet awarding the full score.
 	var count = int(ceil(min(w.body.size(), 60) / 2.0))
+	var death_score = score if w == player else int(w.get("score", int(w.get("length", 1)) * 10))
+	var pellet_value = max(1, int(floor(float(death_score) / max(1, count))))
+	var drops = []
 	while foods.size() + count > MAX_FOODS and foods.size() > 0:
 		foods.remove(0)
 	for i in range(0, min(w.body.size(), 60), 2):
-		foods.append({"pos": w.body[i], "color": w.color.lightened(0.12), "size": 2.2, "art": 0})
+		var point = w.body[i]
+		foods.append({"pos": point, "color": w.color.lightened(0.12), "size": 2.2, "art": 0, "value": pellet_value})
+		drops.append({"x":point.x, "y":point.y, "value":pellet_value})
+	return drops
 
