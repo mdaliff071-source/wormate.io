@@ -288,6 +288,10 @@ func _handle_network_packet(packet):
 		var id = str(entry.get("id", ""))
 		if id != "":
 			remote_players[id] = entry
+	elif kind == "player_dead":
+		var dead_id = str(packet.get("id", ""))
+		remote_players.erase(dead_id)
+		_add_network_death_food(packet)
 
 func _apply_room_config(config):
 	room_config = config.duplicate(true)
@@ -665,25 +669,37 @@ func _leaderboard_desc(a, b):
 func get_font():
 	return font
 
+func _add_network_death_food(packet):
+	var color = Color(str(packet.get("color", "#27a4ff")))
+	for item in packet.get("foods", []):
+		if foods.size() >= MAX_FOODS:
+			foods.remove(0)
+		foods.append({"pos":Vector2(float(item.get("x", 0.0)), float(item.get("y", 0.0))), "color":color.lightened(0.12), "size":2.2, "art":0})
+
 func _spawn_food(p):
 	if foods.size() >= MAX_FOODS:
 		return
 	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(1.8, 2.6), "art": 0})
 
 func _check_collisions():
-	# Self-collision is disabled: the player can cross or touch its own body.
-	# Collisions with other snakes remain enabled.
-	# Player head against every local bot body, and bot heads against player body.
-	for bot in bots:
-		if _head_hits_body(player, bot, false) or _head_hits_body(bot, player, false):
+	# Only the snake whose HEAD hits another snake's BODY dies.
+	# A bot head hitting the player's body must never kill the player.
+	for i in range(bots.size() - 1, -1, -1):
+		var bot = bots[i]
+		if _head_hits_body(player, bot, false):
 			_die_player("Snake collision")
 			return
-	# Remote players use the same body-point format received from the server.
+		if _head_hits_body(bot, player, false):
+			_die_bot(i)
+	# Online remote snakes: player head vs remote body kills player;
+	# remote head vs player body kills that remote snake, not the player.
 	for id in remote_players.keys():
 		var remote = remote_players[id]
-		if _head_hits_remote_body(player, remote) or _remote_head_hits_player_body(remote, player):
+		if _head_hits_remote_body(player, remote):
 			_die_player("Snake collision")
 			return
+		if _remote_head_hits_player_body(remote, player):
+			_kill_remote_player(str(id), remote)
 
 func _die_player(reason):
 	mode = "dead"
@@ -693,6 +709,29 @@ func _die_player(reason):
 	boost_touch_id = -1
 	death_reason = reason
 	_drop_worm_food(player)
+	var drops = []
+	for i in range(0, min(player.body.size(), 60), 2):
+		drops.append({"x":player.body[i].x, "y":player.body[i].y})
+	_send_network_packet({"type":"death", "foods":drops, "color":player.color.to_html(false)})
+
+func _die_bot(index):
+	if index < 0 or index >= bots.size():
+		return
+	var bot = bots[index]
+	_drop_worm_food(bot)
+	bots.remove(index)
+	# Keep the configured bot population stable after a short respawn delay.
+	_sync_bots(int(room_config.get("botCount", bots.size() + 1)))
+
+func _kill_remote_player(id, remote):
+	if id == "":
+		return
+	var drops = []
+	var body = remote.get("body", [])
+	for i in range(0, min(body.size(), 60), 2):
+		drops.append({"x":float(body[i].get("x", 0.0)), "y":float(body[i].get("y", 0.0))})
+	_send_network_packet({"type":"opponent_dead", "id":id, "foods":drops, "color":str(remote.get("color", "#27a4ff"))})
+	remote_players.erase(id)
 
 func _head_hits_body(mover, target, own_body = false):
 	var body = target.get("body", [])
