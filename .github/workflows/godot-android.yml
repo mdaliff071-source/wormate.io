@@ -9,6 +9,7 @@ on:
       - 'scripts/**'
       - 'scenes/**'
       - 'Assets/**'
+      - 'android_bundle/**'
       - 'export_presets.cfg'
       - '.github/workflows/godot-android.yml'
 
@@ -115,6 +116,86 @@ jobs:
             exit 1
           fi
           test -s "$GITHUB_WORKSPACE/Builds/Android/wormate.io.apk"
+
+      - name: Package Godot bundle catalogue into APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="Builds/Android/wormate.io.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/30.0.3"
+          GAME_PACK="$(unzip -Z1 "$APK" | grep -E '^assets/.*\\.pck        shell: bash
+        run: |
+          set -euo pipefail
+          APK="Builds/Android/wormate.io.apk"
+          unzip -t "$APK" >/dev/null
+          unzip -l "$APK" | grep -q 'lib/armeabi-v7a/'
+          if unzip -l "$APK" | grep -q 'lib/arm64-v8a/'; then
+            echo "Unexpected ARM64 library found in ARMv7-only APK"
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/30.0.3/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
+          grep -q "package: name='com.originalstudio.wormateio'" /tmp/apk-badging.txt
+          ls -lh "$APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wormate.io-android-armv7
+          path: Builds/Android/wormate.io.apk
+          if-no-files-found: error
+          retention-days: 14
+ | head -n 1 || true)"
+          if [ -z "$GAME_PACK" ]; then
+            echo "Godot resource pack was not found inside APK assets."
+            unzip -Z1 "$APK" | grep '^assets/' | head -n 80 || true
+            exit 1
+          fi
+          STAGE="$RUNNER_TEMP/apk-bundle-assets"
+          mkdir -p "$STAGE/assets/public/manage/bundle"
+          cp android_bundle/catalog.bundle "$STAGE/assets/public/manage/catalog.bundle"
+          cp android_bundle/settings.json "$STAGE/assets/public/manage/settings.json"
+          cp android_bundle/bundle/manifest.json "$STAGE/assets/public/manage/bundle/manifest.json"
+          python3 - "$STAGE/assets/public/manage/catalog.bundle" "$GAME_PACK" <<'PY'
+          import json, sys
+          path, game_pack = sys.argv[1], sys.argv[2]
+          with open(path, encoding="utf-8") as f:
+              data = json.load(f)
+          data["resource_pack"] = game_pack
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+              f.write("\\n")
+          PY
+          zip -q -r "$APK" "$STAGE/assets/public/manage"
+          "$BUILD_TOOLS/zipalign" -f 4 "$APK" "$RUNNER_TEMP/wormate-aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \\
+            --ks "$HOME/.android/debug.keystore" \\
+            --ks-pass pass:android \\
+            --key-pass pass:android \\
+            --out "$APK" "$RUNNER_TEMP/wormate-aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify "$APK"
+          unzip -Z1 "$APK" | grep -E '^assets/public/manage/(catalog\\.bundle|settings\\.json|bundle/manifest\\.json)        shell: bash
+        run: |
+          set -euo pipefail
+          APK="Builds/Android/wormate.io.apk"
+          unzip -t "$APK" >/dev/null
+          unzip -l "$APK" | grep -q 'lib/armeabi-v7a/'
+          if unzip -l "$APK" | grep -q 'lib/arm64-v8a/'; then
+            echo "Unexpected ARM64 library found in ARMv7-only APK"
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/30.0.3/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
+          grep -q "package: name='com.originalstudio.wormateio'" /tmp/apk-badging.txt
+          ls -lh "$APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wormate.io-android-armv7
+          path: Builds/Android/wormate.io.apk
+          if-no-files-found: error
+          retention-days: 14
+
+          echo "Embedded Godot pack: $GAME_PACK"
 
       - name: Verify APK architecture and package
         shell: bash
