@@ -1,0 +1,9 @@
+{
+  "format": "godot-resource-catalog",
+  "format_version": 1,
+  "engine": "Godot 3.5.3",
+  "description": "Catalogue metadata for the built-in Godot game pack. The game resources remain in the APK main PCK.",
+  "resource_pack": "assets/game.pck",
+  "bundled": true,
+  "requires_network": false
+}
