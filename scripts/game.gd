@@ -565,12 +565,13 @@ func _draw_remote_worm(w):
 		raw_points.append(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
 	var pts = _smooth_body_points(raw_points)
 	var color = Color(str(w.get("color", "#27a4ff")))
-	draw_polyline(pts, Color("#08233d"), 34.0, true)
-	draw_polyline(pts, color.darkened(0.08), 29.0, true)
-	draw_polyline(pts, color.lightened(0.12), 19.0, true)
-	draw_polyline(pts, Color(1.0, 1.0, 1.0, 0.24), 5.0, true)
+	var scale_factor = clamp(1.0 + max(0.0, float(w.get("length", 14)) - 14.0) * 0.004, 1.0, 1.85)
+	draw_polyline(pts, Color("#08233d"), 34.0 * scale_factor, true)
+	draw_polyline(pts, color.darkened(0.08), 29.0 * scale_factor, true)
+	draw_polyline(pts, color.lightened(0.12), 19.0 * scale_factor, true)
+	draw_polyline(pts, Color(1.0, 1.0, 1.0, 0.24), 5.0 * scale_factor, true)
 	var head = Vector2(float(w.get("x", pts[0].x)), float(w.get("y", pts[0].y)))
-	draw_circle(head, 15.0, color.lightened(0.15))
+	draw_circle(head, 15.0 * scale_factor, color.lightened(0.15))
 	draw_string(get_font(), head + Vector2(-24, -24), str(w.get("name", "Player")), Color.white)
 
 func _smooth_body_points(source):
