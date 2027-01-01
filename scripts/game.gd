@@ -91,7 +91,7 @@ func _reset_player():
 	foods.clear()
 	powerups.clear()
 	for i in range(FOOD_COUNT):
-		foods.append({"pos": _random_world_position(45.0), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 12), "art": rng.randi_range(0, 11)})
+		foods.append({"pos": _random_world_position(45.0), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(3.5, 5.0), "art": rng.randi_range(0, 11)})
 	for i in range(7):
 		_spawn_powerup()
 	_sync_bots(int(room_config.get("botCount", 10)))
@@ -498,8 +498,8 @@ func _draw_world():
 	draw_arc(center, radius - 12.0, 0.0, TAU, 180, Color(0.12, 0.55, 0.67, 0.45), 2.0, true)
 	for f in foods:
 		if view_rect.has_point(f.pos) and f.pos.distance_squared_to(center) <= radius * radius:
+			# Lightweight pellet: one small flat circle, no highlight pass.
 			draw_circle(f.pos, f.size, f.color)
-			draw_circle(f.pos + Vector2(-2, -2), f.size * 0.30, Color(1, 1, 1, 0.85))
 	for powerup in powerups:
 		var pc = Color("#ffd447")
 		if powerup.multiplier == 5.0:
@@ -644,7 +644,7 @@ func get_font():
 func _spawn_food(p):
 	if foods.size() >= MAX_FOODS:
 		return
-	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(7, 11), "art": 0})
+	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(3.5, 5.0), "art": 0})
 
 func _check_collisions():
 	# Self-collision is disabled: the player can cross or touch its own body.
@@ -729,5 +729,5 @@ func _drop_worm_food(w):
 	while foods.size() + count > MAX_FOODS and foods.size() > 0:
 		foods.remove(0)
 	for i in range(0, min(w.body.size(), 60), 2):
-		foods.append({"pos": w.body[i], "color": w.color.lightened(0.12), "size": 10.0, "art": 0})
+		foods.append({"pos": w.body[i], "color": w.color.lightened(0.12), "size": 4.5, "art": 0})
 
