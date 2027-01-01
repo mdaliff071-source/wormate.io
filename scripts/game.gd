@@ -67,7 +67,7 @@ func _ready():
 	player_name_input.placeholder_text = "Enter your name"
 	player_name_input.text = "Player"
 	player_name_input.max_length = 16
-	player_name_input.rect_position = Vector2(300, 310)
+	player_name_input.rect_position = Vector2(300, 260)
 	player_name_input.rect_size = Vector2(360, 42)
 	player_name_input.show_on_touch = true
 	add_child(player_name_input)
