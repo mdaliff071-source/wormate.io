@@ -695,6 +695,20 @@ func _check_collisions():
 			return
 		if _head_hits_body(bot, player, false):
 			_die_bot(i)
+	# Bot heads also collide with other bot bodies; the struck bot drops food.
+	for i in range(bots.size() - 1, -1, -1):
+		if i >= bots.size():
+			continue
+		var bot_hit = false
+		for j in range(bots.size()):
+			if i == j or j >= bots.size():
+				continue
+			if _head_hits_body(bots[i], bots[j], false):
+				_die_bot(i)
+				bot_hit = true
+				break
+		if bot_hit:
+			continue
 	# Online remote_state snakes: player head vs remote_state body kills player;
 	# remote_state head vs player body kills that remote_state snake, not the player.
 	for id in remote_players.keys():
