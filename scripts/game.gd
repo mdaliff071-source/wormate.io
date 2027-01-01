@@ -221,7 +221,7 @@ func _get_player_name():
 
 func _menu_tap(p):
 	var size = get_viewport_rect().size
-	if p.y > size.y * 0.48 and p.y < size.y * 0.58:
+	if p.y > size.y * 0.42 and p.y < size.y * 0.50:
 		if p.x < size.x * 0.5:
 			skin_index = (skin_index + skins.size() - 1) % skins.size()
 		else:
