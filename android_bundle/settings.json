@@ -1,0 +1,7 @@
+{
+  "bundle_version": 1,
+  "engine": "Godot 3.5.3",
+  "resource_pack_mode": "embedded_apk_main_pack",
+  "network_download": false,
+  "architecture": "armeabi-v7a"
+}
