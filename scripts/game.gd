@@ -79,7 +79,7 @@ func _load_art():
 				atlas.region = Rect2(col * cell_w, row * cell_h, cell_w, cell_h)
 				food_textures.append(atlas)
 
-func _reset_player():
+func _reset_player(preserve_food = false):
 	player = {"pos": world_size * 0.5, "angle": 0.0, "speed": float(room_config.get("speed", 205.0)), "body": [], "color": skins[skin_index], "length": 14}
 	for i in range(14):
 		player.body.append(player.pos + Vector2(-i * 12.0, 0))
@@ -88,7 +88,8 @@ func _reset_player():
 	boost_multiplier = 1.0
 	score_multiplier = 1
 	boost_time_left = 0.0
-	foods.clear()
+	if not preserve_food:
+		foods.clear()
 	powerups.clear()
 	for i in range(FOOD_COUNT):
 		foods.append({"pos": _random_world_position(45.0), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(1.8, 2.6), "art": rng.randi_range(0, 11)})
@@ -187,7 +188,7 @@ func _menu_tap(p):
 
 func _start_game():
 	network_ready = false
-	_reset_player()
+	_reset_player(true)
 	mode = "game"
 	remote_players.clear()
 	ws_join_sent = false
@@ -497,9 +498,9 @@ func _draw_world():
 	var view = get_viewport_rect().size / max(0.01, camera_zoom)
 	var view_rect = Rect2(camera_pos - view * 0.5 - Vector2(40, 40), view + Vector2(80, 80))
 	draw_circle(center, radius + 500.0, Color("#081522"))
-	draw_circle(center, radius, Color("#102b40"))
+	draw_circle(center, radius, Color("#0878d1"))
 	draw_arc(center, radius, 0.0, TAU, 180, Color("#19d9c0"), 18.0, true)
-	draw_arc(center, radius - 12.0, 0.0, TAU, 180, Color(0.12, 0.55, 0.67, 0.45), 2.0, true)
+	draw_arc(center, radius - 12.0, 0.0, TAU, 180, Color(0.35, 0.78, 1.0, 0.65), 2.0, true)
 	for f in foods:
 		if view_rect.has_point(f.pos) and f.pos.distance_squared_to(center) <= radius * radius:
 			# Lightweight pellet: one small flat circle, no highlight pass.
@@ -523,9 +524,10 @@ func _draw_bot(bot):
 	var pts = _smooth_body_points(PoolVector2Array(bot.body))
 	if pts.size() < 2:
 		return
-	draw_polyline(pts, bot.color.darkened(0.25), 26.0, true)
-	draw_polyline(pts, Color.white, 22.0, true)
-	draw_polyline(pts, Color(bot.color.r, bot.color.g, bot.color.b, 0.90), 18.0, true)
+	draw_polyline(pts, Color("#08233d"), 34.0, true)
+	draw_polyline(pts, bot.color.darkened(0.08), 29.0, true)
+	draw_polyline(pts, bot.color.lightened(0.12), 19.0, true)
+	draw_polyline(pts, Color(1.0, 1.0, 1.0, 0.24), 5.0, true)
 	draw_circle(bot.pos, 15.0, bot.color.lightened(0.18))
 	draw_string(get_font(), bot.pos + Vector2(-22, -24), str(bot.name), Color("#e9f7ff"))
 
@@ -538,9 +540,10 @@ func _draw_remote_worm(w):
 		raw_points.append(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
 	var pts = _smooth_body_points(raw_points)
 	var color = Color(str(w.get("color", "#27a4ff")))
-	draw_polyline(pts, color.darkened(0.22), 25.0, true)
-	draw_polyline(pts, Color.white, 21.0, true)
-	draw_polyline(pts, Color(color.r, color.g, color.b, 0.90), 17.0, true)
+	draw_polyline(pts, Color("#08233d"), 34.0, true)
+	draw_polyline(pts, color.darkened(0.08), 29.0, true)
+	draw_polyline(pts, color.lightened(0.12), 19.0, true)
+	draw_polyline(pts, Color(1.0, 1.0, 1.0, 0.24), 5.0, true)
 	var head = Vector2(float(w.get("x", pts[0].x)), float(w.get("y", pts[0].y)))
 	draw_circle(head, 15.0, color.lightened(0.15))
 	draw_string(get_font(), head + Vector2(-24, -24), str(w.get("name", "Player")), Color.white)
@@ -576,11 +579,12 @@ func _draw_worm(w):
 	for p in body_points:
 		pts.append(p + Vector2(2, 4))
 	var scale_factor = clamp(1.0 + max(0.0, float(w.length) - 14.0) * 0.004, 1.0, 1.85)
-	draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.20), 31.0 * scale_factor, true)
-	draw_polyline(body_points, w.color.darkened(0.18), 27.0 * scale_factor, true)
-	# Shared white body base; the selected skin is applied as a runtime tint.
-	draw_polyline(body_points, Color.white, 23.0 * scale_factor, true)
-	draw_polyline(body_points, Color(w.color.r, w.color.g, w.color.b, 0.90), 19.0 * scale_factor, true)
+	draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.24), 36.0 * scale_factor, true)
+	# Solid layered body: dark outline, full skin fill, and a narrow glossy highlight.
+	draw_polyline(body_points, Color("#08233d"), 34.0 * scale_factor, true)
+	draw_polyline(body_points, w.color.darkened(0.08), 29.0 * scale_factor, true)
+	draw_polyline(body_points, w.color.lightened(0.12), 19.0 * scale_factor, true)
+	draw_polyline(body_points, Color(1.0, 1.0, 1.0, 0.24), 5.0 * scale_factor, true)
 	var head = w.body[0]
 	var forward = Vector2(cos(w.angle), sin(w.angle))
 	var side = Vector2(-forward.y, forward.x)
@@ -749,7 +753,7 @@ func _head_hits_body(mover, target, own_body = false):
 			continue
 		var t = clamp((mover.pos - a).dot(ab) / ab_len_sq, 0.0, 1.0)
 		var closest = a + ab * t
-		if mover.pos.distance_squared_to(closest) < 625.0:
+		if mover.pos.distance_squared_to(closest) < 1600.0:
 			return true
 	return false
 
@@ -765,7 +769,7 @@ func _head_hits_remote_body(mover, target):
 		if ab_len_sq <= 0.001:
 			continue
 		var t = clamp((mover.pos - a).dot(ab) / ab_len_sq, 0.0, 1.0)
-		if mover.pos.distance_squared_to(a + ab * t) < 625.0:
+		if mover.pos.distance_squared_to(a + ab * t) < 1600.0:
 			return true
 	return false
 
@@ -782,7 +786,7 @@ func _remote_head_hits_player_body(remote_state, target):
 		if ab_len_sq <= 0.001:
 			continue
 		var t = clamp((head - a).dot(ab) / ab_len_sq, 0.0, 1.0)
-		if head.distance_squared_to(a + ab * t) < 625.0:
+		if head.distance_squared_to(a + ab * t) < 1600.0:
 			return true
 	return false
 
