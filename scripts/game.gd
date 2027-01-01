@@ -10,6 +10,7 @@ const MAX_FOODS = 500
 var rng = RandomNumberGenerator.new()
 var mode = "menu"
 var skin_index = 0
+var head_index = 0
 var skins = [Color("#25df7b"), Color("#27a4ff"), Color("#ff8a28"), Color("#d85bff"), Color("#ffd23f"), Color("#26d7d1")]
 var player = {}
 var powerups = []
@@ -199,9 +200,11 @@ func _menu_tap(p):
 			skin_index = (skin_index + skins.size() - 1) % skins.size()
 		else:
 			skin_index = (skin_index + 1) % skins.size()
-	elif p.y >= size.y * 0.68 and p.y < size.y * 0.76:
+	elif p.y >= size.y * 0.60 and p.y < size.y * 0.69:
+		head_index = (head_index + 1) % 5 if p.x >= size.x * 0.5 else (head_index + 4) % 5
+	elif p.y >= size.y * 0.69 and p.y < size.y * 0.76:
 		selected_region = "usa" if selected_region == "asia" else "asia"
-	elif p.y > size.y * 0.78:
+	elif p.y > size.y * 0.84:
 		_start_game()
 
 func _start_game():
@@ -285,7 +288,7 @@ func _send_player_state():
 		points.append({"x":player.body[i].x, "y":player.body[i].y})
 	_send_network_packet({"type":"state", "player":{
 		"x":player.pos.x, "y":player.pos.y, "angle":player.angle,
-		"score":score, "length":player.length, "body":points
+		"score":score, "length":player.length, "head":head_index, "body":points
 	}})
 
 func _handle_network_packet(packet):
@@ -294,12 +297,12 @@ func _handle_network_packet(packet):
 		_apply_room_config(packet.get("config", {}))
 	elif kind == "roster":
 		for entry in packet.get("players", []):
-			remote_players[str(entry.get("id", ""))] = entry
-		_seed_remote_render(str(entry.get("id", "")), entry)
+				remote_players[str(entry.get("id", ""))] = entry
 			_seed_remote_render(str(entry.get("id", "")), entry)
 	elif kind == "player_joined":
 		var entry = packet.get("player", {})
 		remote_players[str(entry.get("id", ""))] = entry
+		_seed_remote_render(str(entry.get("id", "")), entry)
 	elif kind == "player_left":
 		remote_players.erase(str(packet.get("id", "")))
 		remote_render.erase(str(packet.get("id", "")))
@@ -516,13 +519,16 @@ func _draw_menu(size):
 	for i in range(18):
 		var x = fmod(i * 127.0 + world_time * 12.0, size.x)
 		draw_circle(Vector2(x, fmod(i * 61.0, size.y)), 2, Color(0.3, 0.7, 0.8, 0.25))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 170, size.y * 0.24), "WORM ARENA", Color("#f4fbff"))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 86, size.y * 0.37), "CHOOSE SKIN", Color("#9bb5c4"))
-	draw_circle(Vector2(size.x * 0.5, size.y * 0.53), 35, skins[skin_index])
-	draw_string(get_font(), Vector2(size.x * 0.5 - 145, size.y * 0.55), "<     >    CHANGE", Color("#ffffff"))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 100, size.y * 0.75), "REGION: " + selected_region.to_upper() + "  (TAP TO SWITCH)", Color("#9bd8ee"))
-	draw_rect(Rect2(size.x * 0.5 - 110, size.y * 0.80, 220, 62), Color("#20bd78"))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 43, size.y * 0.80 + 40), "PLAY", Color("#ffffff"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 170, size.y * 0.18), "WORM ARENA", Color("#f4fbff"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 86, size.y * 0.30), "CHOOSE BODY COLOR", Color("#9bb5c4"))
+	draw_circle(Vector2(size.x * 0.5, size.y * 0.43), 27, skins[skin_index])
+	draw_string(get_font(), Vector2(size.x * 0.5 - 145, size.y * 0.49), "<     >    COLOR", Color("#ffffff"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 92, size.y * 0.58), "SELECT HEAD  " + str(head_index + 1) + " / 5", Color("#9bb5c4"))
+	_draw_head(Vector2(size.x * 0.5, size.y * 0.67), 0.0, skins[skin_index], head_index, 1.2)
+	draw_string(get_font(), Vector2(size.x * 0.5 - 125, size.y * 0.73), "<       >  CHANGE HEAD", Color("#ffffff"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 100, size.y * 0.80), "REGION: " + selected_region.to_upper() + "  (TAP)", Color("#9bd8ee"))
+	draw_rect(Rect2(size.x * 0.5 - 110, size.y * 0.86, 220, 52), Color("#20bd78"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 43, size.y * 0.86 + 34), "PLAY", Color("#ffffff"))
 
 func _draw_world():
 	# Circular arena; only draw the arena and food visible in the camera window.
@@ -599,16 +605,23 @@ func _draw_remote_worm(w):
 		return
 	var raw_points = PoolVector2Array()
 	for p in body:
-		raw_points.append(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
-	var pts = _smooth_body_points(raw_points)
+		if p is Vector2:
+			raw_points.append(p)
+		else:
+			raw_points.append(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
+	var body_points = _smooth_body_points(raw_points)
+	var shadow_points = PoolVector2Array()
+	for point in body_points:
+		shadow_points.append(point + Vector2(2.0, 4.0))
 	var color = Color(str(w.get("color", "#27a4ff")))
 	var scale_factor = clamp(1.0 + max(0.0, float(w.get("length", 14)) - 14.0) * 0.004, 1.0, 1.85)
-	draw_polyline(pts, Color("#08233d"), 34.0 * scale_factor, true)
-	draw_polyline(pts, color.darkened(0.08), 29.0 * scale_factor, true)
-	draw_polyline(pts, color.lightened(0.12), 19.0 * scale_factor, true)
-	draw_polyline(pts, Color(1.0, 1.0, 1.0, 0.24), 5.0 * scale_factor, true)
-	var head = render.get("pos", Vector2(float(w.get("x", pts[0].x)), float(w.get("y", pts[0].y))))
-	draw_circle(head, 15.0 * scale_factor, color.lightened(0.15))
+	draw_polyline(shadow_points, Color(0.0, 0.0, 0.0, 0.24), 36.0 * scale_factor, true)
+	draw_polyline(body_points, Color("#08233d"), 34.0 * scale_factor, true)
+	draw_polyline(body_points, color.darkened(0.08), 29.0 * scale_factor, true)
+	draw_polyline(body_points, color.lightened(0.12), 19.0 * scale_factor, true)
+	draw_polyline(body_points, Color(1.0, 1.0, 1.0, 0.24), 5.0 * scale_factor, true)
+	var head = render.get("pos", Vector2(float(w.get("x", body_points[0].x)), float(w.get("y", body_points[0].y))))
+	_draw_head(head, float(w.get("angle", 0.0)), color, int(w.get("head", 0)), scale_factor)
 	draw_string(get_font(), head + Vector2(-24, -24), str(w.get("name", "Player")), Color.white)
 
 func _smooth_body_points(source):
@@ -638,26 +651,39 @@ func _draw_worm(w):
 	for p in w.body:
 		raw_points.append(p)
 	var body_points = _smooth_body_points(raw_points)
-	var pts = PoolVector2Array()
-	for p in body_points:
-		pts.append(p + Vector2(2, 4))
+	var shadow_points = PoolVector2Array()
+	for point in body_points:
+		shadow_points.append(point + Vector2(2.0, 4.0))
 	var scale_factor = clamp(1.0 + max(0.0, float(w.length) - 14.0) * 0.004, 1.0, 1.85)
-	draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.24), 36.0 * scale_factor, true)
-	# Solid layered body: dark outline, full skin fill, and a narrow glossy highlight.
+	draw_polyline(shadow_points, Color(0.0, 0.0, 0.0, 0.24), 36.0 * scale_factor, true)
 	draw_polyline(body_points, Color("#08233d"), 34.0 * scale_factor, true)
 	draw_polyline(body_points, w.color.darkened(0.08), 29.0 * scale_factor, true)
 	draw_polyline(body_points, w.color.lightened(0.12), 19.0 * scale_factor, true)
 	draw_polyline(body_points, Color(1.0, 1.0, 1.0, 0.24), 5.0 * scale_factor, true)
-	var head = w.body[0]
-	var forward = Vector2(cos(w.angle), sin(w.angle))
+	_draw_head(w.body[0], w.angle, w.color, head_index, scale_factor)
+
+func _draw_head(head, angle, color, style, scale_factor = 1.0):
+	var forward = Vector2(cos(angle), sin(angle))
 	var side = Vector2(-forward.y, forward.x)
-	var points = PoolVector2Array([head + forward * 23 * scale_factor, head + forward * 9 * scale_factor + side * 18 * scale_factor, head - forward * 15 * scale_factor + side * 16 * scale_factor, head - forward * 19 * scale_factor - side * 16 * scale_factor, head + forward * 9 * scale_factor - side * 18 * scale_factor])
-	draw_colored_polygon(points, w.color.lightened(0.16))
-	draw_polyline(PoolVector2Array([points[0], points[1], points[2], points[3], points[4], points[0]]), w.color.darkened(0.30), 2.0, true)
-	draw_circle(head + forward * 9 + side * 7, 4.5, Color.white)
-	draw_circle(head + forward * 9 - side * 7, 4.5, Color.white)
-	draw_circle(head + forward * 11 + side * 7, 2.2, Color("#14232c"))
-	draw_circle(head + forward * 11 - side * 7, 2.2, Color("#14232c"))
+	var radius = 17.0 * scale_factor
+	draw_circle(head + Vector2(2.0, 3.0), radius + 1.5, Color(0.0, 0.0, 0.0, 0.25))
+	draw_circle(head, radius, color.darkened(0.24))
+	draw_circle(head, radius - 2.0 * scale_factor, color.lightened(0.16))
+	if style == 0:
+		draw_circle(head + forward * 3.0 * scale_factor, radius * 0.72, color.lightened(0.20))
+	elif style == 1:
+		draw_colored_polygon(PoolVector2Array([head + forward * 24.0 * scale_factor, head + side * 15.0 * scale_factor, head - forward * 16.0 * scale_factor, head - side * 15.0 * scale_factor]), color.lightened(0.20))
+	elif style == 2:
+		draw_arc(head, radius * 0.82, 0.0, TAU, 32, Color("#f8dc74"), 3.0 * scale_factor, true)
+	elif style == 3:
+		draw_circle(head + forward * 3.0 * scale_factor, radius * 0.48, Color("#ffffff"))
+		draw_circle(head - forward * 4.0 * scale_factor, radius * 0.22, color.darkened(0.30))
+	else:
+		draw_arc(head, radius * 0.72, PI * 0.1, PI * 0.9, 20, Color("#ffffff"), 3.0 * scale_factor, true)
+	for eye_side in [-1.0, 1.0]:
+		var eye = head + forward * 7.0 * scale_factor + side * eye_side * 7.0 * scale_factor
+		draw_circle(eye, 4.8 * scale_factor, Color.white)
+		draw_circle(eye + forward * 1.4 * scale_factor, 2.5 * scale_factor, Color("#14232c"))
 
 func _draw_hud(size):
 	# Compact minimap at upper-left: player and currently known remote_state snakes.
