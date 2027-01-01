@@ -11,6 +11,9 @@ var rng = RandomNumberGenerator.new()
 var mode = "menu"
 var skin_index = 0
 var head_index = 0
+var body_index = 0
+var head_textures = []
+var body_textures = []
 var skins = [Color("#25df7b"), Color("#27a4ff"), Color("#ff8a28"), Color("#d85bff"), Color("#ffd23f"), Color("#26d7d1")]
 var player = {}
 var powerups = []
@@ -67,7 +70,7 @@ func _ready():
 	player_name_input.placeholder_text = "Enter your name"
 	player_name_input.text = "Player"
 	player_name_input.max_length = 16
-	player_name_input.rect_position = Vector2(300, 260)
+	player_name_input.rect_position = Vector2(300, 382)
 	player_name_input.rect_size = Vector2(360, 42)
 	player_name_input.show_on_touch = true
 	add_child(player_name_input)
@@ -90,6 +93,29 @@ func _load_art():
 				var col = i % 4
 				atlas.region = Rect2(col * cell_w, row * cell_h, cell_w, cell_h)
 				food_textures.append(atlas)
+	var head_dir = Directory.new()
+	if head_dir.open("res://Assets/Resources/GameArt/heads") == OK:
+		head_dir.list_dir_begin(true, true)
+		var head_file = head_dir.get_next()
+		while head_file != "":
+			if not head_dir.current_is_dir() and head_file.to_lower().ends_with(".png"):
+				head_textures.append(load("res://Assets/Resources/GameArt/heads/" + head_file))
+			head_file = head_dir.get_next()
+		head_dir.list_dir_end()
+	var body_dir = Directory.new()
+	if body_dir.open("res://Assets/Resources/GameArt/body") == OK:
+		body_dir.list_dir_begin(true, true)
+		var body_file = body_dir.get_next()
+		while body_file != "":
+			if not body_dir.current_is_dir() and body_file.to_lower().ends_with(".png"):
+				body_textures.append(load("res://Assets/Resources/GameArt/body/" + body_file))
+			body_file = body_dir.get_next()
+		body_dir.list_dir_end()
+	head_textures.sort_custom(self, "_texture_name_less")
+	body_textures.sort_custom(self, "_texture_name_less")
+
+func _texture_name_less(a, b):
+	return a.resource_path < b.resource_path
 
 func _reset_player(preserve_food = false):
 	player = {"pos": world_size * 0.5, "angle": 0.0, "speed": float(room_config.get("speed", 205.0)), "body": [], "color": skins[skin_index], "length": 14}
@@ -200,14 +226,18 @@ func _menu_tap(p):
 			skin_index = (skin_index + skins.size() - 1) % skins.size()
 		else:
 			skin_index = (skin_index + 1) % skins.size()
-	elif p.y >= size.y * 0.60 and p.y < size.y * 0.69:
-		head_index = (head_index + 1) % 5 if p.x >= size.x * 0.5 else (head_index + 4) % 5
-	elif p.y >= size.y * 0.69 and p.y < size.y * 0.76:
+	elif p.y >= size.y * 0.52 and p.y < size.y * 0.68 and head_textures.size() > 0:
+		head_index = (head_index + 1) % head_textures.size() if p.x >= size.x * 0.5 else (head_index + head_textures.size() - 1) % head_textures.size()
+	elif p.y >= size.y * 0.69 and p.y < size.y * 0.83 and body_textures.size() > 0:
+		body_index = (body_index + 1) % body_textures.size() if p.x >= size.x * 0.5 else (body_index + body_textures.size() - 1) % body_textures.size()
+	elif p.y >= size.y * 0.84 and p.y < size.y * 0.90:
 		selected_region = "usa" if selected_region == "asia" else "asia"
-	elif p.y > size.y * 0.84:
+	elif p.y > size.y * 0.90:
 		_start_game()
 
 func _start_game():
+	if player_name_input != null:
+		player_name_input.hide()
 	network_ready = false
 	_reset_player(true)
 	mode = "game"
@@ -515,20 +545,30 @@ func _draw_connection_overlay(size):
 	draw_string(get_font(), network_retry_rect.position + Vector2(network_retry_rect.size.x * 0.5 - 35.0, 33.0), "RETRY", Color.white)
 
 func _draw_menu(size):
+	if player_name_input != null:
+		player_name_input.show()
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#102331"))
 	for i in range(18):
 		var x = fmod(i * 127.0 + world_time * 12.0, size.x)
 		draw_circle(Vector2(x, fmod(i * 61.0, size.y)), 2, Color(0.3, 0.7, 0.8, 0.25))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 170, size.y * 0.18), "WORM ARENA", Color("#f4fbff"))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 86, size.y * 0.30), "CHOOSE BODY COLOR", Color("#9bb5c4"))
-	draw_circle(Vector2(size.x * 0.5, size.y * 0.43), 27, skins[skin_index])
-	draw_string(get_font(), Vector2(size.x * 0.5 - 145, size.y * 0.49), "<     >    COLOR", Color("#ffffff"))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 92, size.y * 0.58), "SELECT HEAD  " + str(head_index + 1) + " / 5", Color("#9bb5c4"))
-	_draw_head(Vector2(size.x * 0.5, size.y * 0.67), 0.0, skins[skin_index], head_index, 1.2)
-	draw_string(get_font(), Vector2(size.x * 0.5 - 125, size.y * 0.73), "<       >  CHANGE HEAD", Color("#ffffff"))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 100, size.y * 0.80), "REGION: " + selected_region.to_upper() + "  (TAP)", Color("#9bd8ee"))
-	draw_rect(Rect2(size.x * 0.5 - 110, size.y * 0.86, 220, 52), Color("#20bd78"))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 43, size.y * 0.86 + 34), "PLAY", Color("#ffffff"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 170, size.y * 0.10), "WORM ARENA", Color("#f4fbff"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 90, size.y * 0.22), "PLAYER NAME", Color("#9bb5c4"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 100, size.y * 0.31), "BODY COLOR", Color("#9bb5c4"))
+	draw_circle(Vector2(size.x * 0.5, size.y * 0.39), 18, skins[skin_index])
+	draw_string(get_font(), Vector2(size.x * 0.5 - 100, size.y * 0.46), "<   CHANGE COLOR   >", Color.white)
+	draw_string(get_font(), Vector2(size.x * 0.5 - 125, size.y * 0.53), "HEAD  " + str(head_index + 1) + " / " + str(max(1, head_textures.size())), Color("#9bb5c4"))
+	if head_textures.size() > 0 and head_textures[head_index] != null:
+		draw_texture_rect(head_textures[head_index], Rect2(Vector2(size.x * 0.5 - 24, size.y * 0.56), Vector2(48, 48)), false)
+	else:
+		_draw_head(Vector2(size.x * 0.5, size.y * 0.60), 0.0, skins[skin_index], head_index, 1.0)
+	draw_string(get_font(), Vector2(size.x * 0.5 - 110, size.y * 0.68), "<   CHANGE HEAD   >", Color.white)
+	draw_string(get_font(), Vector2(size.x * 0.5 - 125, size.y * 0.73), "BODY  " + str(body_index + 1) + " / " + str(max(1, body_textures.size())), Color("#9bb5c4"))
+	if body_textures.size() > 0 and body_textures[body_index] != null:
+		draw_texture_rect(body_textures[body_index], Rect2(Vector2(size.x * 0.5 - 48, size.y * 0.76), Vector2(96, 24)), false)
+	draw_string(get_font(), Vector2(size.x * 0.5 - 110, size.y * 0.83), "<   CHANGE BODY   >", Color.white)
+	draw_string(get_font(), Vector2(size.x * 0.5 - 100, size.y * 0.88), "REGION: " + selected_region.to_upper() + " (TAP)", Color("#9bd8ee"))
+	draw_rect(Rect2(size.x * 0.5 - 110, size.y * 0.91, 220, 46), Color("#20bd78"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 43, size.y * 0.91 + 30), "PLAY", Color.white)
 
 func _draw_world():
 	# Circular arena; only draw the arena and food visible in the camera window.
@@ -660,9 +700,27 @@ func _draw_worm(w):
 	draw_polyline(body_points, w.color.darkened(0.08), 29.0 * scale_factor, true)
 	draw_polyline(body_points, w.color.lightened(0.12), 19.0 * scale_factor, true)
 	draw_polyline(body_points, Color(1.0, 1.0, 1.0, 0.24), 5.0 * scale_factor, true)
+	_draw_body_texture(body_points, scale_factor)
 	_draw_head(w.body[0], w.angle, w.color, head_index, scale_factor)
 
+func _draw_body_texture(points, scale_factor = 1.0):
+	if body_textures.empty() or body_textures[body_index] == null:
+		return
+	var texture = body_textures[body_index]
+	for i in range(0, points.size() - 1, 3):
+		var direction = points[i + 1] - points[i]
+		if direction.length_squared() < 0.01:
+			continue
+		draw_set_transform(points[i], direction.angle(), Vector2(scale_factor, scale_factor))
+		draw_texture_rect(texture, Rect2(-18, -12, 36, 24), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 func _draw_head(head, angle, color, style, scale_factor = 1.0):
+	if head_textures.size() > 0 and head_textures[head_index] != null:
+		draw_set_transform(head, angle, Vector2(scale_factor, scale_factor))
+		draw_texture_rect(head_textures[head_index], Rect2(-22, -22, 44, 44), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	var forward = Vector2(cos(angle), sin(angle))
 	var side = Vector2(-forward.y, forward.x)
 	var radius = 17.0 * scale_factor
