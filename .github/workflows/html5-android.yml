@@ -1,4 +1,4 @@
-name: HTML5 Android ARMv7 APK
+name: HTML5 Android APK
 on:
   workflow_dispatch:
   push:
@@ -12,10 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK
-        run: yes | sdkmanager --licenses >/dev/null 2>&1 || true
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.2'
@@ -28,6 +31,6 @@ jobs:
           test -s Builds/Android/wormate.io.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: wormate.io-html5-android-armv7
+          name: wormate.io-html5-android
           path: Builds/Android/wormate.io.apk
           if-no-files-found: error
