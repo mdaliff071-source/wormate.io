@@ -593,7 +593,7 @@ func _draw_worm(w):
 	draw_circle(head + forward * 11 - side * 7, 2.2, Color("#14232c"))
 
 func _draw_hud(size):
-	# Compact minimap at upper-left: player and currently known remote snakes.
+	# Compact minimap at upper-left: player and currently known remote_state snakes.
 	_draw_minimap(Vector2(18, 72), Vector2(190, 190))
 	_draw_leaderboard(size)
 	draw_rect(Rect2(12, 12, 310, 48), Color(0.01, 0.06, 0.10, 0.78))
@@ -635,10 +635,10 @@ func _draw_minimap(pos, map_size):
 		if bot_offset.length() <= map_radius:
 			draw_circle(center + bot_offset, 4.0, bot.color)
 	for id in remote_players.keys():
-		var remote = remote_players[id]
-		var offset = Vector2((float(remote.get("x", 0.0)) / max(1.0, world_size.x) - 0.5) * 2.0, (float(remote.get("y", 0.0)) / max(1.0, world_size.y) - 0.5) * 2.0) * map_radius
+		var remote_state = remote_players[id]
+		var offset = Vector2((float(remote_state.get("x", 0.0)) / max(1.0, world_size.x) - 0.5) * 2.0, (float(remote_state.get("y", 0.0)) / max(1.0, world_size.y) - 0.5) * 2.0) * map_radius
 		if offset.length() <= map_radius:
-			var dot_color = Color(str(remote.get("color", "#36aaff")))
+			var dot_color = Color(str(remote_state.get("color", "#36aaff")))
 			draw_circle(center + offset, 4.5, dot_color)
 	draw_string(get_font(), center + Vector2(-15, -radius + 20), "MAP", Color("#d9faff"))
 
@@ -652,8 +652,8 @@ func _draw_leaderboard(size):
 	for bot in bots:
 		rows.append({"name":str(bot.name), "score":int(bot.length) * 10, "color":bot.color})
 	for id in remote_players.keys():
-		var remote = remote_players[id]
-		rows.append({"name":str(remote.get("name", "Player")), "score":int(remote.get("score", 0)), "color":Color(str(remote.get("color", "#36aaff")))})
+		var remote_state = remote_players[id]
+		rows.append({"name":str(remote_state.get("name", "Player")), "score":int(remote_state.get("score", 0)), "color":Color(str(remote_state.get("color", "#36aaff")))})
 	rows.sort_custom(self, "_leaderboard_desc")
 	for i in range(min(rows.size(), 6)):
 		var row = rows[i]
@@ -691,15 +691,15 @@ func _check_collisions():
 			return
 		if _head_hits_body(bot, player, false):
 			_die_bot(i)
-	# Online remote snakes: player head vs remote body kills player;
-	# remote head vs player body kills that remote snake, not the player.
+	# Online remote_state snakes: player head vs remote_state body kills player;
+	# remote_state head vs player body kills that remote_state snake, not the player.
 	for id in remote_players.keys():
-		var remote = remote_players[id]
-		if _head_hits_remote_body(player, remote):
+		var remote_state = remote_players[id]
+		if _head_hits_remote_body(player, remote_state):
 			_die_player("Snake collision")
 			return
-		if _remote_head_hits_player_body(remote, player):
-			_kill_remote_player(str(id), remote)
+		if _remote_head_hits_player_body(remote_state, player):
+			_kill_remote_player(str(id), remote_state)
 
 func _die_player(reason):
 	mode = "dead"
@@ -723,14 +723,14 @@ func _die_bot(index):
 	# Keep the configured bot population stable after a short respawn delay.
 	_sync_bots(int(room_config.get("botCount", bots.size() + 1)))
 
-func _kill_remote_player(id, remote):
+func _kill_remote_player(id, remote_state):
 	if id == "":
 		return
 	var drops = []
-	var body = remote.get("body", [])
+	var body = remote_state.get("body", [])
 	for i in range(0, min(body.size(), 60), 2):
 		drops.append({"x":float(body[i].get("x", 0.0)), "y":float(body[i].get("y", 0.0))})
-	_send_network_packet({"type":"opponent_dead", "id":id, "foods":drops, "color":str(remote.get("color", "#27a4ff"))})
+	_send_network_packet({"type":"opponent_dead", "id":id, "foods":drops, "color":str(remote_state.get("color", "#27a4ff"))})
 	remote_players.erase(id)
 
 func _head_hits_body(mover, target, own_body = false):
