@@ -47,6 +47,7 @@ var ws_send_timer = 0.0
 var ws_reconnect_timer = 0.0
 const WS_RECONNECT_DELAY = 3.0
 var remote_players = {}
+var remote_render = {}
 var player_name_input = null
 var bots = []
 const MAX_BOTS = 50
@@ -112,6 +113,7 @@ func _reset_player(preserve_food = false):
 func _process(delta):
 	world_time += delta
 	_network_poll(delta)
+	_update_remote_smoothing(delta)
 	if mode == "game" and network_ready:
 		_update_worm(player, delta, true)
 		_update_bots(delta)
@@ -250,7 +252,7 @@ func _network_poll(delta):
 			ws_status = "ONLINE " + selected_region.to_upper()
 		if mode == "game":
 			ws_send_timer += delta
-			if ws_send_timer >= 0.10:
+			if ws_send_timer >= 0.05:
 				ws_send_timer = 0.0
 				_send_player_state()
 	elif status == WebSocketClient.CONNECTION_CONNECTING:
@@ -293,11 +295,14 @@ func _handle_network_packet(packet):
 	elif kind == "roster":
 		for entry in packet.get("players", []):
 			remote_players[str(entry.get("id", ""))] = entry
+		_seed_remote_render(str(entry.get("id", "")), entry)
+			_seed_remote_render(str(entry.get("id", "")), entry)
 	elif kind == "player_joined":
 		var entry = packet.get("player", {})
 		remote_players[str(entry.get("id", ""))] = entry
 	elif kind == "player_left":
 		remote_players.erase(str(packet.get("id", "")))
+		remote_render.erase(str(packet.get("id", "")))
 	elif kind == "room_config":
 		_apply_room_config(packet.get("config", {}))
 	elif kind == "state":
@@ -305,9 +310,12 @@ func _handle_network_packet(packet):
 		var id = str(entry.get("id", ""))
 		if id != "":
 			remote_players[id] = entry
+			if not remote_render.has(id):
+				_seed_remote_render(id, entry)
 	elif kind == "player_dead":
 		var dead_id = str(packet.get("id", ""))
 		remote_players.erase(dead_id)
+		remote_render.erase(dead_id)
 		_add_network_death_food(packet)
 
 func _apply_room_config(config):
@@ -556,8 +564,37 @@ func _draw_bot(bot):
 	draw_circle(bot.pos, 15.0, bot.color.lightened(0.18))
 	draw_string(get_font(), bot.pos + Vector2(-22, -24), str(bot.name), Color("#e9f7ff"))
 
+func _seed_remote_render(id, state):
+	var pos = Vector2(float(state.get("x", 0.0)), float(state.get("y", 0.0)))
+	var points = []
+	for point in state.get("body", []):
+		points.append(Vector2(float(point.get("x", pos.x)), float(point.get("y", pos.y))))
+	remote_render[id] = {"pos":pos, "body":points}
+
+func _update_remote_smoothing(delta):
+	var blend = 1.0 - exp(-delta * 10.0)
+	for id in remote_players.keys():
+		var state = remote_players[id]
+		var target = Vector2(float(state.get("x", 0.0)), float(state.get("y", 0.0)))
+		if not remote_render.has(id):
+			_seed_remote_render(id, state)
+			continue
+		var render = remote_render[id]
+		render.pos = render.pos.linear_interpolate(target, blend)
+		var target_body = state.get("body", [])
+		var smoothed = []
+		var old_body = render.get("body", [])
+		for i in range(target_body.size()):
+			var point = Vector2(float(target_body[i].get("x", target.x)), float(target_body[i].get("y", target.y)))
+			if i < old_body.size():
+				point = old_body[i].linear_interpolate(point, blend)
+			smoothed.append(point)
+		render.body = smoothed
+		remote_render[id] = render
+
 func _draw_remote_worm(w):
-	var body = w.get("body", [])
+	var render = remote_render.get(str(w.get("id", "")), {})
+	var body = render.get("body", w.get("body", []))
 	if body.size() < 2:
 		return
 	var raw_points = PoolVector2Array()
@@ -570,7 +607,7 @@ func _draw_remote_worm(w):
 	draw_polyline(pts, color.darkened(0.08), 29.0 * scale_factor, true)
 	draw_polyline(pts, color.lightened(0.12), 19.0 * scale_factor, true)
 	draw_polyline(pts, Color(1.0, 1.0, 1.0, 0.24), 5.0 * scale_factor, true)
-	var head = Vector2(float(w.get("x", pts[0].x)), float(w.get("y", pts[0].y)))
+	var head = render.get("pos", Vector2(float(w.get("x", pts[0].x)), float(w.get("y", pts[0].y))))
 	draw_circle(head, 15.0 * scale_factor, color.lightened(0.15))
 	draw_string(get_font(), head + Vector2(-24, -24), str(w.get("name", "Player")), Color.white)
 
