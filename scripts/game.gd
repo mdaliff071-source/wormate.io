@@ -1,6 +1,6 @@
 extends Node2D
 
-var world_size = Vector2(16000, 16000)
+var world_size = Vector2(30000, 30000)
 var room_boost_multiplier = 1.45
 var room_food_rate = 1.0
 var room_config = {}
@@ -47,6 +47,7 @@ var ws_send_timer = 0.0
 var ws_reconnect_timer = 0.0
 const WS_RECONNECT_DELAY = 3.0
 var remote_players = {}
+var player_name_input = null
 var bots = []
 const MAX_BOTS = 50
 var bot_names = ["Nova", "Pixel", "Comet", "Turbo", "Mango", "Blaze", "Orbit", "Frost", "Spark", "Rex"]
@@ -59,6 +60,15 @@ func _ready():
 	add_child(font_owner)
 	font = font_owner.get_font("font")
 	_load_art()
+	player_name_input = LineEdit.new()
+	player_name_input.name = "PlayerName"
+	player_name_input.placeholder_text = "Enter your name"
+	player_name_input.text = "Player"
+	player_name_input.max_length = 16
+	player_name_input.rect_position = Vector2(300, 310)
+	player_name_input.rect_size = Vector2(360, 42)
+	player_name_input.show_on_touch = true
+	add_child(player_name_input)
 	ws = WebSocketClient.new()
 	_reset_player()
 	set_process(true)
@@ -174,16 +184,22 @@ func _input(event):
 		if joystick_active:
 			joystick_vector = (event.position - joystick_center).clamped(joystick_radius) / joystick_radius
 
+func _get_player_name():
+	if player_name_input == null:
+		return "Player"
+	var value = player_name_input.text.strip_edges()
+	return value.substr(0, 16) if value != "" else "Player"
+
 func _menu_tap(p):
 	var size = get_viewport_rect().size
-	if p.y > size.y * 0.48 and p.y < size.y * 0.60:
+	if p.y > size.y * 0.48 and p.y < size.y * 0.58:
 		if p.x < size.x * 0.5:
 			skin_index = (skin_index + skins.size() - 1) % skins.size()
 		else:
 			skin_index = (skin_index + 1) % skins.size()
-	elif p.y >= size.y * 0.60 and p.y < size.y * 0.69:
+	elif p.y >= size.y * 0.68 and p.y < size.y * 0.76:
 		selected_region = "usa" if selected_region == "asia" else "asia"
-	elif p.y > size.y * 0.70:
+	elif p.y > size.y * 0.78:
 		_start_game()
 
 func _start_game():
@@ -229,7 +245,7 @@ func _network_poll(delta):
 			connected_peer.set_write_mode(WebSocketPeer.WRITE_MODE_TEXT)
 			ws_text_mode_set = true
 		if not ws_join_sent:
-			_send_network_packet({"type":"join", "name":"Worm", "color":player.color.to_html(false)})
+			_send_network_packet({"type":"join", "name":_get_player_name(), "color":player.color.to_html(false)})
 			ws_join_sent = true
 			ws_status = "ONLINE " + selected_region.to_upper()
 		if mode == "game":
@@ -496,9 +512,9 @@ func _draw_menu(size):
 	draw_string(get_font(), Vector2(size.x * 0.5 - 86, size.y * 0.37), "CHOOSE SKIN", Color("#9bb5c4"))
 	draw_circle(Vector2(size.x * 0.5, size.y * 0.53), 35, skins[skin_index])
 	draw_string(get_font(), Vector2(size.x * 0.5 - 145, size.y * 0.55), "<     >    CHANGE", Color("#ffffff"))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 100, size.y * 0.66), "REGION: " + selected_region.to_upper() + "  (TAP TO SWITCH)", Color("#9bd8ee"))
-	draw_rect(Rect2(size.x * 0.5 - 110, size.y * 0.70, 220, 62), Color("#20bd78"))
-	draw_string(get_font(), Vector2(size.x * 0.5 - 43, size.y * 0.70 + 40), "PLAY", Color("#ffffff"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 100, size.y * 0.75), "REGION: " + selected_region.to_upper() + "  (TAP TO SWITCH)", Color("#9bd8ee"))
+	draw_rect(Rect2(size.x * 0.5 - 110, size.y * 0.80, 220, 62), Color("#20bd78"))
+	draw_string(get_font(), Vector2(size.x * 0.5 - 43, size.y * 0.80 + 40), "PLAY", Color("#ffffff"))
 
 func _draw_world():
 	# Circular arena; only draw the arena and food visible in the camera window.
