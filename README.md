@@ -1,39 +1,53 @@
-# wormate.io — Unity Android project
+# Wormate.io — Android Worm Arena Game
 
-An original 2D offline arena-worm game prototype made with Unity and C#. It uses broad genre mechanics with original runtime-generated visuals; it does not copy Wormate.io proprietary assets or code.
+Wormate.io is an original 2D worm arena game project for Android. This repository contains the Godot 3 project source, Android ARMv7 build configuration, and game resources.
 
-## Target
-- Unity 2022.3 LTS
-- Android ARMv7 (armeabi-v7a) target
-- Landscape gameplay
-- App display name: `wormate.io`
-- Intended APK filename: `wormate.io.apk`
+**Latest release:** [Wormate.io v0.1.0 — Download Android APK](https://github.com/mdaliff071-source/wormate.io/releases/tag/0.1.0)
 
-## Current offline prototype
-- Startup menu with a Play button
-- Skin selection screen with six color skins and a second Play button
-- Offline arena with one player and five roaming bots
-- Touch steering and boost area
-- Food pickup and body growth
-- Camera follow and arena boundary
+## Android download
 
-## Open and test
-1. Open this repository folder in Unity Hub with Unity 2022.3 LTS.
-2. Install Android Build Support, Android SDK/NDK tools, and OpenJDK through Unity Hub.
-3. Open `Assets/Scenes/OfflineGame.unity` and enter Play Mode.
-4. Test the menu -> skin selection -> offline match flow before making an Android build.
+Download **`wormate.io.apk`** from the [GitHub Releases page](https://github.com/mdaliff071-source/wormate.io/releases/latest).
 
-The startup flow and arena are created by `OfflineGameBootstrap.cs` at runtime, so the scene can remain minimal.
+- Package format: Android APK
+- Architecture: ARMv7 / armeabi-v7a (32-bit)
+- Minimum target: Android 7.0+
+- Engine: Godot 3.5.3
+- Renderer: GLES2
+- Display: Landscape
 
-## Android export
-See [ANDROID_BUILD.md](ANDROID_BUILD.md). In Unity Editor, use **Worm Arena > Build Android ARMv7 APK**. The export script targets `Builds/Android/wormate.io.apk` with IL2CPP and ARMv7.
+The APK is intended for compatible 32-bit ARM Android devices. Android may display a security confirmation when installing an app downloaded outside the Play Store.
 
-## Verification status
-The source files and build-scene configuration have been committed to GitHub. Unity Editor compilation, device testing, and the Android APK build have **not** yet been run in this environment. No verified APK is included yet. The APK should only be marked ready after a successful Unity build and a real device test.
+## Project features and status
 
-## Next work
-1. Compile and fix any Unity Editor errors.
-2. Improve bot behaviour, visuals, HUD, scoring, and collision testing.
-3. Add original app icons and polish the Android build.
-4. Verify the ARMv7 APK on a compatible Android device.
-5. Add online multiplayer only after the offline game is stable.
+- 2D worm arena gameplay prototype
+- Touch-oriented Android game
+- Food collection and growth mechanics
+- Game resources bundled inside the APK
+- Initial online connection support through a WebSocket worker
+- Android ARMv7 build workflow using GitHub Actions
+
+This is an early testing release. Gameplay, multiplayer synchronization, compatibility, and performance may still need improvements. Online connection support does not mean the server currently provides authoritative game physics.
+
+## Build from source
+
+- Engine: Godot 3.5.3
+- Renderer: GLES2
+- Android architecture: ARMv7 / armeabi-v7a
+- GitHub Actions workflow: [godot-android.yml](.github/workflows/godot-android.yml)
+
+The Android APK is built by the repository's GitHub Actions workflow on the `godot3-gles2` branch.
+
+## Online service
+
+The game uses a WebSocket worker for online room and player connection messages:
+
+- Worker repository: [wormate-controller](https://github.com/mdaliff071-source/wormate-controller)
+- Worker endpoint: https://wormate-controller.mdaliff071.workers.dev
+
+## Releases
+
+See [all Wormate.io releases](https://github.com/mdaliff071-source/wormate.io/releases).
+
+## Feedback
+
+Please report bugs or compatibility issues through [GitHub Issues](https://github.com/mdaliff071-source/wormate.io/issues).
