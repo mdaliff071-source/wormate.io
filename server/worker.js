@@ -93,6 +93,17 @@ export class GameRoom {
       }, socket);
       return;
     }
+    if (packet.type === "death") {
+      const score = Math.max(0, Math.min(100000000, Number(packet.score) || 0));
+      const foods = Array.isArray(packet.foods) ? packet.foods.slice(0, 60).map(item => ({
+        x: Number(item.x), y: Number(item.y),
+        value: Math.max(1, Math.min(100000000, Math.floor(Number(item.value) || 1)))
+      })).filter(item => Number.isFinite(item.x) && Number.isFinite(item.y) &&
+        Math.abs(item.x) < 30000 && Math.abs(item.y) < 30000) : [];
+      this.broadcast({ type: "player_dead", id: meta.id, name: meta.name,
+        color: meta.color, score, foods }, socket);
+      return;
+    }
     if (packet.type === "ping") socket.send(JSON.stringify({ type: "pong", t: Number(packet.t) || 0 }));
   }
 
