@@ -318,7 +318,7 @@ func _send_player_state():
 		points.append({"x":player.body[i].x, "y":player.body[i].y})
 	_send_network_packet({"type":"state", "player":{
 		"x":player.pos.x, "y":player.pos.y, "angle":player.angle,
-		"score":score, "length":player.length, "head":head_index, "body":points
+		"score":score, "length":player.length, "head":head_index, "bodyStyle":body_index, "body":points
 	}})
 
 func _handle_network_packet(packet):
@@ -661,7 +661,8 @@ func _draw_remote_worm(w):
 	draw_polyline(body_points, color.lightened(0.12), 19.0 * scale_factor, true)
 	draw_polyline(body_points, Color(1.0, 1.0, 1.0, 0.24), 5.0 * scale_factor, true)
 	var head = render.get("pos", Vector2(float(w.get("x", body_points[0].x)), float(w.get("y", body_points[0].y))))
-	_draw_head(head, float(w.get("angle", 0.0)), color, int(w.get("head", 0)), scale_factor)
+	_draw_body_texture(body_points, scale_factor, int(w.get("bodyStyle", 0)))
+	_draw_head(head, float(w.get("angle", 0.0)), color, int(w.get("head", 0)), scale_factor, int(w.get("head", 0)))
 	draw_string(get_font(), head + Vector2(-24, -24), str(w.get("name", "Player")), Color.white)
 
 func _smooth_body_points(source):
@@ -700,13 +701,14 @@ func _draw_worm(w):
 	draw_polyline(body_points, w.color.darkened(0.08), 29.0 * scale_factor, true)
 	draw_polyline(body_points, w.color.lightened(0.12), 19.0 * scale_factor, true)
 	draw_polyline(body_points, Color(1.0, 1.0, 1.0, 0.24), 5.0 * scale_factor, true)
-	_draw_body_texture(body_points, scale_factor)
-	_draw_head(w.body[0], w.angle, w.color, head_index, scale_factor)
+	_draw_body_texture(body_points, scale_factor, body_index)
+	_draw_head(w.body[0], w.angle, w.color, head_index, scale_factor, head_index)
 
-func _draw_body_texture(points, scale_factor = 1.0):
-	if body_textures.empty() or body_textures[body_index] == null:
+func _draw_body_texture(points, scale_factor = 1.0, texture_index = -1):
+	var selected = body_index if texture_index < 0 else texture_index
+	if body_textures.empty() or selected < 0 or selected >= body_textures.size() or body_textures[selected] == null:
 		return
-	var texture = body_textures[body_index]
+	var texture = body_textures[selected]
 	for i in range(0, points.size() - 1, 3):
 		var direction = points[i + 1] - points[i]
 		if direction.length_squared() < 0.01:
@@ -715,10 +717,11 @@ func _draw_body_texture(points, scale_factor = 1.0):
 		draw_texture_rect(texture, Rect2(-18, -12, 36, 24), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-func _draw_head(head, angle, color, style, scale_factor = 1.0):
-	if head_textures.size() > 0 and head_textures[head_index] != null:
+func _draw_head(head, angle, color, style, scale_factor = 1.0, texture_index = -1):
+	var selected = head_index if texture_index < 0 else texture_index
+	if selected >= 0 and selected < head_textures.size() and head_textures[selected] != null:
 		draw_set_transform(head, angle, Vector2(scale_factor, scale_factor))
-		draw_texture_rect(head_textures[head_index], Rect2(-22, -22, 44, 44), false)
+		draw_texture_rect(head_textures[selected], Rect2(-22, -22, 44, 44), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var forward = Vector2(cos(angle), sin(angle))
@@ -962,4 +965,3 @@ func _drop_worm_food(w):
 		foods.append({"pos": point, "color": w.color.lightened(0.12), "size": 2.2, "art": 0, "value": pellet_value})
 		drops.append({"x":point.x, "y":point.y, "value":pellet_value})
 	return drops
-
