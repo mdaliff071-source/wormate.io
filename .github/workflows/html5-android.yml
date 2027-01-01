@@ -15,6 +15,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Validate game JavaScript
+        run: node --check app/src/main/assets/play.js
       - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
@@ -29,6 +31,7 @@ jobs:
           mkdir -p Builds/Android
           cp app/build/outputs/apk/debug/app-debug.apk Builds/Android/wormate.io.apk
           test -s Builds/Android/wormate.io.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging Builds/Android/wormate.io.apk
       - uses: actions/upload-artifact@v4
         with:
           name: wormate.io-html5-android
