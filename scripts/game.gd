@@ -297,7 +297,7 @@ func _handle_network_packet(packet):
 		_apply_room_config(packet.get("config", {}))
 	elif kind == "roster":
 		for entry in packet.get("players", []):
-				remote_players[str(entry.get("id", ""))] = entry
+			remote_players[str(entry.get("id", ""))] = entry
 			_seed_remote_render(str(entry.get("id", "")), entry)
 	elif kind == "player_joined":
 		var entry = packet.get("player", {})
