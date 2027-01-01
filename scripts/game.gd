@@ -91,7 +91,7 @@ func _reset_player():
 	foods.clear()
 	powerups.clear()
 	for i in range(FOOD_COUNT):
-		foods.append({"pos": _random_world_position(45.0), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(3.5, 5.0), "art": rng.randi_range(0, 11)})
+		foods.append({"pos": _random_world_position(45.0), "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(1.8, 2.6), "art": rng.randi_range(0, 11)})
 	for i in range(7):
 		_spawn_powerup()
 	_sync_bots(int(room_config.get("botCount", 10)))
@@ -516,7 +516,7 @@ func _draw_world():
 		_draw_remote_worm(remote_players[id])
 
 func _draw_bot(bot):
-	var pts = PoolVector2Array(bot.body)
+	var pts = _smooth_body_points(PoolVector2Array(bot.body))
 	if pts.size() < 2:
 		return
 	draw_polyline(pts, bot.color.darkened(0.25), 26.0, true)
@@ -529,9 +529,10 @@ func _draw_remote_worm(w):
 	var body = w.get("body", [])
 	if body.size() < 2:
 		return
-	var pts = PoolVector2Array()
+	var raw_points = PoolVector2Array()
 	for p in body:
-		pts.append(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
+		raw_points.append(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
+	var pts = _smooth_body_points(raw_points)
 	var color = Color(str(w.get("color", "#27a4ff")))
 	draw_polyline(pts, color.darkened(0.22), 25.0, true)
 	draw_polyline(pts, Color.white, 21.0, true)
@@ -540,15 +541,38 @@ func _draw_remote_worm(w):
 	draw_circle(head, 15.0, color.lightened(0.15))
 	draw_string(get_font(), head + Vector2(-24, -24), str(w.get("name", "Player")), Color.white)
 
+func _smooth_body_points(source):
+	# Add one Catmull-Rom midpoint between samples to soften sharp bends
+	# without creating a high-resolution mesh or extra draw calls.
+	if source.size() < 3:
+		return source
+	var smooth = PoolVector2Array()
+	smooth.append(source[0])
+	for i in range(source.size() - 1):
+		var p0 = source[max(0, i - 1)]
+		var p1 = source[i]
+		var p2 = source[i + 1]
+		var p3 = source[min(source.size() - 1, i + 2)]
+		var t = 0.5
+		var t2 = t * t
+		var t3 = t2 * t
+		var midpoint = 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+		smooth.append(midpoint)
+		smooth.append(p2)
+	return smooth
+
 func _draw_worm(w):
 	if w.body.size() < 2:
 		return
-	var pts = PoolVector2Array()
+	var raw_points = PoolVector2Array()
 	for p in w.body:
+		raw_points.append(p)
+	var body_points = _smooth_body_points(raw_points)
+	var pts = PoolVector2Array()
+	for p in body_points:
 		pts.append(p + Vector2(2, 4))
 	var scale_factor = clamp(1.0 + max(0.0, float(w.length) - 14.0) * 0.004, 1.0, 1.85)
 	draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.20), 31.0 * scale_factor, true)
-	var body_points = PoolVector2Array(w.body)
 	draw_polyline(body_points, w.color.darkened(0.18), 27.0 * scale_factor, true)
 	# Shared white body base; the selected skin is applied as a runtime tint.
 	draw_polyline(body_points, Color.white, 23.0 * scale_factor, true)
@@ -644,7 +668,7 @@ func get_font():
 func _spawn_food(p):
 	if foods.size() >= MAX_FOODS:
 		return
-	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(3.5, 5.0), "art": 0})
+	foods.append({"pos": p, "color": Color.from_hsv(rng.randf(), 0.72, 1.0), "size": rng.randf_range(1.8, 2.6), "art": 0})
 
 func _check_collisions():
 	# Self-collision is disabled: the player can cross or touch its own body.
@@ -729,5 +753,5 @@ func _drop_worm_food(w):
 	while foods.size() + count > MAX_FOODS and foods.size() > 0:
 		foods.remove(0)
 	for i in range(0, min(w.body.size(), 60), 2):
-		foods.append({"pos": w.body[i], "color": w.color.lightened(0.12), "size": 4.5, "art": 0})
+		foods.append({"pos": w.body[i], "color": w.color.lightened(0.12), "size": 2.2, "art": 0})
 
