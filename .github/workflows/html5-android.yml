@@ -1,0 +1,30 @@
+name: HTML5 Android ARMv7 APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [html5-android]
+    paths: ['app/**','*.gradle','gradle.properties','.github/workflows/html5-android.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: yes | sdkmanager --licenses >/dev/null 2>&1 || true
+      - name: Build APK
+        run: |
+          gradle --version
+          gradle assembleDebug --no-daemon
+          mkdir -p Builds/Android
+          cp app/build/outputs/apk/debug/app-debug.apk Builds/Android/wormate.io.apk
+          test -s Builds/Android/wormate.io.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wormate.io-html5-android-armv7
+          path: Builds/Android/wormate.io.apk
+          if-no-files-found: error
