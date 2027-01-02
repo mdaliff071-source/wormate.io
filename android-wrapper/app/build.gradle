@@ -3,6 +3,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'io.mdali.wormate'
     compileSdk 35
+    ndkVersion '27.0.12077973'
     defaultConfig {
         applicationId 'io.mdali.wormate'
         minSdk 24
@@ -10,11 +11,8 @@ android {
         versionCode 2
         versionName '0.2.0-native'
         ndk { abiFilters 'armeabi-v7a' }
-        externalNativeBuild {
-            cmake { cppFlags '-std=c++17 -O3' }
-        }
+        externalNativeBuild { cmake { cppFlags '-std=c++17 -O3' } }
     }
-    externalNativeBuild {
-        cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' }
-    }
+    sourceSets { main.assets.srcDirs += ["../../Assets"] }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
 }
