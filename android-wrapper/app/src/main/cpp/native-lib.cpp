@@ -4,6 +4,7 @@
 #include <vector>
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 namespace {
 constexpr float PI=3.14159265f, WORLD_R=2600.0f, VIEW_R=1050.0f;
@@ -52,3 +53,8 @@ extern "C" JNIEXPORT void JNICALL Java_io_mdali_wormate_MainActivity_nativeBoost
 extern "C" JNIEXPORT jfloat JNICALL Java_io_mdali_wormate_MainActivity_nativeScore(JNIEnv*,jclass){return score;}
 extern "C" JNIEXPORT void JNICALL Java_io_mdali_wormate_MainActivity_nativeRemotePlayer(JNIEnv* env,jclass,jstring jid,jfloat x,jfloat y,jfloat a,jfloat sc,jfloat len){const char* raw=env->GetStringUTFChars(jid,nullptr);std::string id=raw?raw:"";if(raw)env->ReleaseStringUTFChars(jid,raw);auto it=std::find_if(remotes.begin(),remotes.end(),[&](const Remote&p){return p.id==id;});if(it==remotes.end())remotes.push_back({id,x,y,a,sc,len});else{it->x=x;it->y=y;it->a=a;it->score=sc;it->length=len;}}
 extern "C" JNIEXPORT void JNICALL Java_io_mdali_wormate_MainActivity_nativeRemovePlayer(JNIEnv* env,jclass,jstring jid){const char* raw=env->GetStringUTFChars(jid,nullptr);std::string id=raw?raw:"";if(raw)env->ReleaseStringUTFChars(jid,raw);remotes.erase(std::remove_if(remotes.begin(),remotes.end(),[&](const Remote&p){return p.id==id;}),remotes.end());}
+
+extern "C" JNIEXPORT jstring JNICALL Java_io_mdali_wormate_MainActivity_nativeGetState(JNIEnv* env,jclass){
+ char out[256];snprintf(out,sizeof(out),"{\\"x\\":%.2f,\\"y\\":%.2f,\\"angle\\":%.4f,\\"score\\":%.0f,\\"length\\":%d}",px,py,angle,score,(int)trail.size());
+ return env->NewStringUTF(out);
+}
