@@ -7,18 +7,14 @@ android {
         applicationId 'io.mdali.wormate'
         minSdk 24
         targetSdk 28
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.2.0-native'
         ndk { abiFilters 'armeabi-v7a' }
+        externalNativeBuild {
+            cmake { cppFlags '-std=c++17 -O3' }
+        }
     }
-    sourceSets {
-        main.assets.srcDirs += ["$buildDir/generated/webAssets"]
+    externalNativeBuild {
+        cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' }
     }
 }
-
-tasks.register('prepareWebAssets', Copy) {
-    into "$buildDir/generated/webAssets"
-    from("../../web") { into "web" }
-    from("../../Assets") { into "Assets" }
-}
-tasks.named('preBuild').configure { dependsOn('prepareWebAssets') }
