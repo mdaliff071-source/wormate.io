@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'io.mdali.wormate'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.mdali.wormate'
+        minSdk 24
+        targetSdk 28
+        versionCode 1
+        versionName '0.1.0'
+    }
+    sourceSets {
+        main.assets.srcDirs += ["$buildDir/generated/webAssets"]
+    }
+}
+
+tasks.register('prepareWebAssets', Copy) {
+    into "$buildDir/generated/webAssets"
+    from("../../web") { into "web" }
+    from("../../Assets") { into "Assets" }
+}
+tasks.named('preBuild').configure { dependsOn('prepareWebAssets') }
