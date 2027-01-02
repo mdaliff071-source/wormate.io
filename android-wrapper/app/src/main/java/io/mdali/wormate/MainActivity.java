@@ -26,7 +26,7 @@ public final class MainActivity extends Activity {
  private static native void nativeFrame(float dt);
  private static native void nativeSteer(float x,float y);
  private static native void nativeBoost(boolean on);
- private static native float nativeScore();
+ private static native float nativeScore();\n private static native String nativeGetState();
  private static native void nativeRemotePlayer(String id,float x,float y,float a,float score,float length);
  private static native void nativeRemovePlayer(String id);
 
@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
   });
  }
  private void sendState(){if(!joined||socket==null)return;long now=System.currentTimeMillis();if(now-lastSend<70)return;lastSend=now;
-  try{JSONObject player=new JSONObject();player.put("x",0);player.put("y",0);player.put("angle",0);player.put("score",(int)nativeScore());player.put("length",25);player.put("body",new org.json.JSONArray());JSONObject packet=new JSONObject();packet.put("type","state");packet.put("player",player);socket.send(packet.toString());}catch(Exception ignored){}
+  try{JSONObject player=new JSONObject(nativeGetState());player.put("body",new org.json.JSONArray());JSONObject packet=new JSONObject();packet.put("type","state");packet.put("player",player);socket.send(packet.toString());}catch(Exception ignored){}
  }
  @Override public void onCreate(Bundle state){
   super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);
