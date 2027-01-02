@@ -1,10 +1,9 @@
-name: Build Android APK
+name: Build Native C++ ARMv7 APK
 on:
   workflow_dispatch:
   push:
-    branches: [web-mobile]
+    branches: [native-cpp]
     paths:
-      - 'web/**'
       - 'Assets/Resources/GameArt/**'
       - 'android-wrapper/**'
       - '.github/workflows/android-apk.yml'
@@ -20,14 +19,16 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+      - name: Install Android NDK and CMake
+        run: sdkmanager "ndk;27.0.12077973" "cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Build ARMv7 APK
+      - name: Build native ARMv7 APK
         run: gradle --no-daemon :app:assembleDebug
         working-directory: android-wrapper
       - uses: actions/upload-artifact@v4
         with:
-          name: wormate-mobile-armv7-debug
+          name: wormate-native-armv7-debug
           path: android-wrapper/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
