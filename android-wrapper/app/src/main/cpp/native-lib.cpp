@@ -21,7 +21,7 @@ void circle(std::vector<V>&v,float x,float y,float rad,float r,float g,float b,f
 void init(){GLuint a=sh(GL_VERTEX_SHADER,VS),b=sh(GL_FRAGMENT_SHADER,FS);prog=glCreateProgram();glAttachShader(prog,a);glAttachShader(prog,b);glLinkProgram(prog);glDeleteShader(a);glDeleteShader(b);ap=glGetAttribLocation(prog,"p");ac=glGetAttribLocation(prog,"c");ur=glGetUniformLocation(prog,"res");glGenBuffers(1,&buf);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  trail.clear();for(int i=0;i<90;i++)trail.push_back({0,0});
  foods.clear();for(int i=0;i<720;i++){float a=i*2.399963f;float r=sqrtf((i+.5f)/720.0f)* (WORLD_R-90);foods.push_back({cosf(a)*r,sinf(a)*r,3.2f+(i%4),true});}
- bots.clear();for(int i=0;i<14;i++){float a=i*2*PI/14,r=500+(i%4)*250;bots.push_back({cosf(a)*r,sinf(a)*r,a+PI,float(i)});}
+ bots.clear(); // Real players come from the Worker WebSocket; no offline bots.
 }
 void draw(const std::vector<V>&v,GLenum mode){if(v.empty())return;glBindBuffer(GL_ARRAY_BUFFER,buf);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(V),v.data(),GL_DYNAMIC_DRAW);glUseProgram(prog);glUniform2f(ur,(float)W,(float)H);glEnableVertexAttribArray(ap);glEnableVertexAttribArray(ac);glVertexAttribPointer(ap,2,GL_FLOAT,GL_FALSE,sizeof(V),(void*)0);glVertexAttribPointer(ac,4,GL_FLOAT,GL_FALSE,sizeof(V),(void*)(2*sizeof(float)));glDrawArrays(mode,0,(GLsizei)v.size());}
 void worm(std::vector<V>&v,const std::vector<P>&p,float r,float g,float b,float rad){for(int i=(int)p.size()-1;i>=0;i--){float x=W*.5f+p[i].x-px,y=H*.5f+p[i].y-py;float k=.76f+.24f*(1.0f-float(i)/p.size());circle(v,x,y,rad*k,r*.72f,g*.72f,b*.72f);circle(v,x,y-1,rad*k*.78f,r,g,b);}}
@@ -29,7 +29,7 @@ void lineCircle(std::vector<V>&v,float cx,float cy,float rad,float r,float g,flo
 void frame(float dt){if(!prog)init();dt=std::min(dt,.04f);clockT+=dt;if(hypotf(jx,jy)>.12f){float target=atan2f(jy,jx),d=atan2f(sinf(target-angle),cosf(target-angle));angle+=std::clamp(d,-3.0f*dt,3.0f*dt);}float sp=boost?245:155;px+=cosf(angle)*sp*dt;py+=sinf(angle)*sp*dt;
  float rr=hypotf(px,py);if(rr>WORLD_R-50){float a=atan2f(py,px);px=cosf(a)*(WORLD_R-50);py=sinf(a)*(WORLD_R-50);angle=a+PI;}
  trail.insert(trail.begin(),{px,py});if(trail.size()>125)trail.pop_back();
- for(auto&b:bots){b.phase+=dt;b.a+=sinf(clockT*.5f+b.phase)*dt*.4f;b.x+=cosf(b.a)*55*dt;b.y+=sinf(b.a)*55*dt;if(hypotf(b.x,b.y)>WORLD_R-100)b.a=atan2f(-b.y,-b.x);}
+ // No synthetic bots: remote player states are rendered only after server sync.
  for(auto&f:foods)if(f.alive){float dx=f.x-px,dy=f.y-py;if(dx*dx+dy*dy<24*24){f.alive=false;score+=10;}}
 }
 }
@@ -38,11 +38,11 @@ extern "C" JNIEXPORT void JNICALL Java_io_mdali_wormate_MainActivity_nativeFrame
 float spacing=58;for(int x=-W;x<W*2;x+=58){float sx=x-(int(W*.5f-px)%58);add(v,sx,0,.08f,.15f,.20f,.24f);add(v,sx,H,.08f,.15f,.20f,.24f);}for(int y=-H;y<H*2;y+=58){float sy=y-(int(H*.5f-py)%58);add(v,0,sy,.08f,.15f,.20f,.24f);add(v,W,sy,.08f,.15f,.20f,.24f);}draw(v,GL_LINES);v.clear();
 float cx=W*.5f-px,cy=H*.5f-py;lineCircle(v,cx,cy,WORLD_R,.20f,.55f,.78f,.75f,180);lineCircle(v,cx,cy,WORLD_R-8,.08f,.28f,.43f,.6f,180);draw(v,GL_LINES);v.clear();
 float visible=std::max(W,H)*.78f+180;for(const auto&f:foods)if(f.alive){float dx=f.x-px,dy=f.y-py;if(dx*dx+dy*dy<visible*visible){float x=W*.5f+dx,y=H*.5f+dy;circle(v,x,y,f.s+2,1,.43f,.08f,.18f);circle(v,x,y,f.s,1,.70f,.25f);}}draw(v,GL_TRIANGLES);v.clear();
-for(const auto&b:bots){std::vector<P>p;for(int i=0;i<28;i++)p.push_back({b.x-cosf(b.a)*i*8,b.y-sinf(b.a)*i*8});worm(v,p,.22f,.62f,.94f,8);}worm(v,trail,.10f,.82f,.47f,11);draw(v,GL_TRIANGLES);v.clear();
+worm(v,trail,.10f,.82f,.47f,11);draw(v,GL_TRIANGLES);v.clear();
 float hx=W*.5f,hy=H*.5f;circle(v,hx,hy,15,.03f,.96f,.48f);circle(v,hx+cosf(angle+.55f)*7-2,hy+sinf(angle+.55f)*7-3,3,1,1,1);circle(v,hx+cosf(angle-.55f)*7+2,hy+sinf(angle-.55f)*7-3,3,1,1,1);draw(v,GL_TRIANGLES);v.clear();
 // Minimap: circular world overview, player marker and bots
 float mr=58,mx=W-82,my=82;circle(v,mx,my,mr+5,.05f,.10f,.15f,.85f,48);circle(v,mx,my,mr,.02f,.07f,.10f,.95f,48);lineCircle(v,mx,my,mr-2,.24f,.62f,.82f,.95f,64);
-for(const auto&b:bots){float bx=mx+b.x/WORLD_R*(mr-5),by=my+b.y/WORLD_R*(mr-5);circle(v,bx,by,2.3f,.25f,.68f,1);}
+
 circle(v,mx+px/WORLD_R*(mr-5),my+py/WORLD_R*(mr-5),4,.1f,1,.48f);draw(v,GL_TRIANGLES);
 }
 extern "C" JNIEXPORT void JNICALL Java_io_mdali_wormate_MainActivity_nativeSteer(JNIEnv*,jclass,jfloat x,jfloat y){jx=x;jy=y;}
