@@ -40,7 +40,7 @@ void initGL(){
 }
 void push(std::vector<V>& v,float x,float y,float r,float g,float b,float a=1){v.push_back({x,y,r,g,b,a});}
 void disk(std::vector<V>& v,float x,float y,float radius,float r,float g,float b,float a=1){
- push(v,x,y,r,g,b,a); for(int i=0;i<=18;i++){float t=2*PI*i/18;push(v,x+std::cos(t)*radius,y+std::sin(t)*radius,r,g,b,a);}
+ for(int i=0;i<18;i++){float t0=2*PI*i/18,t1=2*PI*(i+1)/18;push(v,x,y,r,g,b,a);push(v,x+std::cos(t0)*radius,y+std::sin(t0)*radius,r,g,b,a);push(v,x+std::cos(t1)*radius,y+std::sin(t1)*radius,r,g,b,a);}
 }
 void quad(std::vector<V>&v,float x,float y,float s,float r,float g,float b){push(v,x-s,y-s,r,g,b,1);push(v,x+s,y-s,r,g,b,1);push(v,x+s,y+s,r,g,b,1);push(v,x-s,y-s,r,g,b,1);push(v,x+s,y+s,r,g,b,1);push(v,x-s,y+s,r,g,b,1);}
 void draw(const std::vector<V>&v,GLenum mode){if(v.empty())return;glBindBuffer(GL_ARRAY_BUFFER,buffer);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(V),v.data(),GL_DYNAMIC_DRAW);glUseProgram(program);glUniform2f(uniRes,(float)width,(float)height);glEnableVertexAttribArray(attrPos);glEnableVertexAttribArray(attrColor);glVertexAttribPointer(attrPos,2,GL_FLOAT,GL_FALSE,sizeof(V),(void*)0);glVertexAttribPointer(attrColor,4,GL_FLOAT,GL_FALSE,sizeof(V),(void*)(2*sizeof(float)));glDrawArrays(mode,0,(GLsizei)v.size());}
@@ -67,12 +67,12 @@ extern "C" JNIEXPORT void JNICALL Java_io_mdali_wormate_MainActivity_nativeFrame
  for(int y=-int(height);y<height*2;y+=54){float sy=y-(int(height*0.5f-py)%54);push(v,0,(float)sy,0.10f,0.18f,0.23f,0.32f);push(v,(float)width,(float)sy,0.10f,0.18f,0.23f,0.32f);}
  draw(v,GL_LINES);v.clear();
  for(const auto&f:foods){float x=width*.5f+f.x-px,y=height*.5f+f.y-py;if(x>-20&&x<width+20&&y>-20&&y<height+20){disk(v,x,y,f.s+3,1.0f,0.48f,0.12f,.16f);disk(v,x,y,f.s,1.0f,.72f,.28f);}}
- draw(v,GL_TRIANGLE_FAN);v.clear();
+ draw(v,GL_TRIANGLES);v.clear();
  for(const auto&b:bots){std::vector<Point> bp;for(int i=0;i<28;i++)bp.push_back({b.x-std::cos(b.a)*i*8,b.y-std::sin(b.a)*i*8});worm(v,bp,.25f,.65f,.95f,8);}
- worm(v,trail,.12f,.88f,.48f,11);draw(v,GL_TRIANGLE_FAN);v.clear();
+ worm(v,trail,.12f,.88f,.48f,11);draw(v,GL_TRIANGLES);v.clear();
  // Player head and eyes
  float hx=width*.5f+std::cos(heading)*3,hy=height*.5f+std::sin(heading)*3;
- disk(v,hx,hy,14,.08f,.95f,.54f);disk(v,hx+std::cos(heading+.65f)*7-2,hy+std::sin(heading+.65f)*7-3,3,1,1,1);disk(v,hx+std::cos(heading-.65f)*7+2,hy+std::sin(heading-.65f)*7-3,3,1,1,1);draw(v,GL_TRIANGLE_FAN);
+ disk(v,hx,hy,14,.08f,.95f,.54f);disk(v,hx+std::cos(heading+.65f)*7-2,hy+std::sin(heading+.65f)*7-3,3,1,1,1);disk(v,hx+std::cos(heading-.65f)*7+2,hy+std::sin(heading-.65f)*7-3,3,1,1,1);draw(v,GL_TRIANGLES);
 }
 extern "C" JNIEXPORT void JNICALL Java_io_mdali_wormate_MainActivity_nativeSteer(JNIEnv*,jclass,jfloat x,jfloat y){joystickX=x;joystickY=y;}
 extern "C" JNIEXPORT void JNICALL Java_io_mdali_wormate_MainActivity_nativeBoost(JNIEnv*,jclass,jboolean on){boosting=on;}
