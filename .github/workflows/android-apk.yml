@@ -18,12 +18,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # GitHub-hosted Ubuntu runners already provide Android command-line tools.
-      # Do not ask sdkmanager to install the removed legacy "tools" package.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
       - name: Install Android NDK and CMake
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platform-tools" "platforms;android-35" "ndk;27.0.12077973" "cmake;3.22.1"
+          sdkmanager "platforms;android-35" "ndk;27.0.12077973" "cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
