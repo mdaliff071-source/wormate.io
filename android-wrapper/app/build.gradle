@@ -16,3 +16,5 @@ android {
     sourceSets { main.assets.srcDirs += ["../../Assets"] }
     externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
 }
+
+dependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }
