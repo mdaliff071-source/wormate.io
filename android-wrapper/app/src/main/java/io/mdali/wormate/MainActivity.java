@@ -26,7 +26,8 @@ public final class MainActivity extends Activity {
  private static native void nativeFrame(float dt);
  private static native void nativeSteer(float x,float y);
  private static native void nativeBoost(boolean on);
- private static native float nativeScore();\n private static native String nativeGetState();
+ private static native float nativeScore();
+ private static native String nativeGetState();
  private static native void nativeRemotePlayer(String id,float x,float y,float a,float score,float length);
  private static native void nativeRemovePlayer(String id);
 
@@ -35,10 +36,10 @@ public final class MainActivity extends Activity {
   client=new OkHttpClient.Builder().pingInterval(15,TimeUnit.SECONDS).retryOnConnectionFailure(true).build();
   Request req=new Request.Builder().url("wss://wormate-controller.mdaliff071.workers.dev/asia?room=public").build();
   socket=client.newWebSocket(req,new WebSocketListener(){
-   @Override public void onOpen(WebSocket ws,Response response){try{JSONObject p=new JSONObject();p.put("type","join");p.put("name","Player");p.put("color","#25df7b");ws.send(p.toString());runOnUiThread(()->net.setText("ONLINE · ASIA"));}catch(Exception ignored){}}
+   @Override public void onOpen(WebSocket ws,Response response){try{JSONObject p=new JSONObject();p.put("type","join");p.put("name","Player");p.put("color","#25df7b");ws.send(p.toString());}catch(Exception ignored){}}
    @Override public void onMessage(WebSocket ws,String raw){try{
     JSONObject p=new JSONObject(raw);String type=p.optString("type");
-    if(type.equals("roster")){joined=true;org.json.JSONArray a=p.optJSONArray("players");if(a!=null)for(int i=0;i<a.length();i++){JSONObject q=a.optJSONObject(i);if(q!=null)nativeRemotePlayer(q.optString("id"),0,0,0,0,25);}}
+    if(type.equals("roster")){joined=true;runOnUiThread(()->net.setText("ONLINE · ASIA"));org.json.JSONArray a=p.optJSONArray("players");if(a!=null)for(int i=0;i<a.length();i++){JSONObject q=a.optJSONObject(i);if(q!=null)nativeRemotePlayer(q.optString("id"),0,0,0,0,25);}}
     else if(type.equals("player_joined")){JSONObject q=p.optJSONObject("player");if(q!=null)nativeRemotePlayer(q.optString("id"),0,0,0,0,25);}
     else if(type.equals("state")){JSONObject q=p.optJSONObject("player");if(q!=null)nativeRemotePlayer(q.optString("id"),(float)q.optDouble("x"),(float)q.optDouble("y"),(float)q.optDouble("angle"),(float)q.optDouble("score"),(float)q.optDouble("length",25));}
     else if(type.equals("player_left"))nativeRemovePlayer(p.optString("id"));
